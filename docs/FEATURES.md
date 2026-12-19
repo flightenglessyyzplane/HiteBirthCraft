@@ -21,7 +21,7 @@
 | 并行启用 / 禁用、排序、锁定更新 | `Mods::Bulk`、`Reorder`、`modLocks` | **实测**：自测批量启禁 / 锁定 / 真重命名 `001_`；真实 Sodium UI 展示锁定 |
 | 模组关系页、Jar-in-Jar 解析 | `Mods::Relations`、`ParseJarBytes` 递归、UI 关系视图 | **实测**：Sodium 1 模组、6 内嵌、8 满足、0 缺失；自测 Fabric JIJ + Forge TOML + 缺失 / 禁用问题 |
 | ZIP 拖拽导入、整合包导出、MultiMC | `Modpacks::ImportTask`、`Export`、`uploads.*`、UI 拖放区 | **实测**：真实 mrpack 导出 → 分块上传 → 导入新实例（6 秒）；自测 MultiMC / HBC / mrpack 导出与格式识别 |
-| 微软正版登录 | `Accounts::MsStart/PollMicrosoftCode/PollMicrosoft/CompleteMicrosoft` | **v1.1.0 实测**：PCL CE 同款公共 Client ID 的 OAuth 授权码 + PKCE 系统浏览器 URL、回环监听、错误 state 拒绝、内置 ID 换取真实设备码；默认免填写 Client ID。未完成真实账号最终交互授权 |
+| 微软正版登录 | `Accounts::MsStart/PollMicrosoftCode/PollMicrosoft/CompleteMicrosoft` | **v1.1.1 修复并实测**：内置 PCL CE 公共 Client ID 默认走微软官方设备码流程（不再使用未注册回环 URI 的浏览器授权码流程）；默认 / `mode:"oauth"` + 内置 ID 自动回退 device，并返回真实设备码。自有 Azure 应用可选浏览器 + PKCE；未完成真实账号最终交互授权 |
 | 离线模式 | `Accounts::AddOffline`、离线 UUID | **实测**：自测 + 真实 UI 添加 `Artisan_77` 并 toast / 主账户切换 |
 | Yggdrasil Connect、多档案 | `Accounts::YggConnectStart/PollYggConnect`、`yggSelect` | **v1.1.0 实测**：不传 Client ID，使用 PCL CE 同款内置 LittleSkin 公共客户端 1514 成功获取真实设备码与授权链接；其它服务器自动用 `shared_client_id`，高级选项支持自定义；未完成真实用户最终授权 |
 | 实例级验证方式切换与锁定 | `instances.update` 的 `authProfileId` / `authLocked`、`BuildLaunchSpec` 账户选择 | **已实现**：UI 账户页表单 / 锁定开关；启动器按实例优先选账户 |
@@ -43,7 +43,7 @@
 
 | 需求 | 实现 | 验证 |
 |---|---|---|
-| Microsoft 无需 Client ID | `Accounts::MsStart({mode:"oauth"})`：系统浏览器 + 授权码 + PKCE S256 + `localhost` 临时端口回环 + 随机 `state`；内置 PCL CE 公共 Client ID；设备码备用 | **实测**：真实微软授权 URL 参数齐全、回环错误 state 被拒、设备码端点返回真实 user_code；未完成账户持有人最终授权 |
+| Microsoft 无需 Client ID | `Accounts::MsStart` 默认设备码；内置 PCL CE 公共客户端（经 v1.1.1 修复：其 Azure 应用不接受 localhost redirect_uri，因此不再用于浏览器授权码流程）。自有 `clientId` + `mode:"oauth"` 才启用系统浏览器 + 授权码 + PKCE S256 + `localhost` 临时端口回环 + 随机 `state` | **v1.1.1 实测**：默认返回真实微软设备码；内置 ID 的浏览器模式自动回退；WebView 向导默认设备码按钮。自有应用回环 / PKCE 校验逻辑在 v1.1.0 已实测（错误 state 被拒）；未完成账户持有人最终授权 |
 | Yggdrasil Connect 无需 Client ID | `Accounts::BuiltInYggClientId`：LittleSkin → `1514`；否则 `shared_client_id`；保留可选手动覆盖 | **实测**：`accounts.yggConnectStart` 不传 clientId 返回 LittleSkin 设备码 / 授权链接 |
 | CurseForge 无需 API Key | `Resources::CurseForgeRequest` 默认走 `mod.mcimirror.top/curseforge`；下载 URL 重写到镜像并保留 forgecdn 回退；`CfMirrorDownloadUrl` | **实测**：无 Key 搜索 / 详情 / 计划 / 安装 3 个模组成功（9.1 秒），`mods.list` 显示全部启用；兼容性按 1.21.1 + Fabric 正确选择 |
 | 本土化 UI | 设置页移除 Client ID / API Key 输入框，新增零配置卡片；Microsoft 向导弹窗区分浏览器 / 设备码；Yggdrasil Connect 预填 LittleSkin 地址与说明；四语言更新 | **实测**：真实 WebView2 中设置页输入框数量为 0；Microsoft / Yggdrasil 向导文案、占位符与按钮正确；无 JS 语法错误 |

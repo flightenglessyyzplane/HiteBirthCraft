@@ -13,7 +13,7 @@ function acctDefaults() {
     step: 'choose', busy: false, error: '',
     offlineName: '', offlineError: '',
     flowKind: '', flowId: '', userCode: '', verificationUri: '', expiresIn: 0, interval: 5,
-    message: '', deadlineAt: 0, status: '', account: null, msMode: 'oauth',
+    message: '', deadlineAt: 0, status: '', account: null, msMode: 'device',
     tab: 'connect', server: '', yggClientId: '', email: '', password: '', profiles: [], serverName: '',
   };
 }
@@ -159,7 +159,11 @@ function addLayerRender(ctx, d) {
       <div class="success-box mb-12">${U.icon('check-circle')}<div>${U.esc(t('acct.ms.builtInReady'))}</div></div>
       ${errBox}
       <div class="info-box">${U.icon('info')}<div>${U.esc(t('acct.ms.privacyNote'))}</div></div>`;
-    foot = `<div class="foot-left"><button class="btn ghost" data-action="account.back">${U.icon('chevron-left')}${U.esc(t('wizard.back'))}</button></div><button class="btn ghost" data-action="layer.close">${U.esc(t('common.cancel'))}</button><button class="btn ghost" data-action="account.msStart" data-mode="device" ${d.busy ? 'disabled' : ''}>${U.icon('key')}${U.esc(t('acct.ms.useDevice'))}</button><button class="btn primary ${d.busy ? 'loading' : ''}" data-action="account.msStart" data-mode="oauth" ${d.busy ? 'disabled' : ''} data-focus="acc-ms-start">${d.busy ? '<span class="spinner"></span>' : U.icon('shield')}${U.esc(t('acct.ms.startBrowser'))}</button>`;
+    const customOauth = !!(state.settings.microsoftClientId || '').trim();
+    const customOauthBtn = customOauth
+      ? `<button class="btn ghost" data-action="account.msStart" data-mode="oauth" ${d.busy ? 'disabled' : ''}>${U.icon('external')}${U.esc(t('acct.ms.startCustomBrowser'))}</button>`
+      : '';
+    foot = `<div class="foot-left"><button class="btn ghost" data-action="account.back">${U.icon('chevron-left')}${U.esc(t('wizard.back'))}</button></div><button class="btn ghost" data-action="layer.close">${U.esc(t('common.cancel'))}</button>${customOauthBtn}<button class="btn primary ${d.busy ? 'loading' : ''}" data-action="account.msStart" data-mode="device" ${d.busy ? 'disabled' : ''} data-focus="acc-ms-start">${d.busy ? '<span class="spinner"></span>' : U.icon('shield')}${U.esc(t('acct.ms.startDevice'))}</button>`;
   } else if (d.step === 'mscode') {
     title = t('acct.ms.title'); sub = t(d.msMode === 'oauth' ? t('acct.ms.oauthSub') : t('acct.ms.codeSub'));
     body = codeStepHtml(ctx, d, 'ms');
@@ -323,7 +327,7 @@ const PAGE = {
     },
     'account.msStart': async (ctx, el) => {
       const d = state.layer?.data; if (!d || d.busy) return;
-      const mode = el?.dataset?.mode === 'device' ? 'device' : 'oauth';
+      const mode = el?.dataset?.mode === 'oauth' ? 'oauth' : 'device';
       d.busy = true; d.error = ''; ctx.renderLayer();
       try {
         const res = await api.call('accounts.msStart', { mode });

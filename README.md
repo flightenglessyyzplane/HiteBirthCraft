@@ -21,6 +21,8 @@
 
 </div>
 
+> **v1.1.1 登录修复**：内置 PCL CE 公共客户端默认使用 **微软官方设备码登录**，无需 Client ID，也不会再打开带有未注册 `redirect_uri` 的授权页。系统浏览器 + PKCE 仅作为自有 Azure 应用（已在 Microsoft Entra 注册 `http://localhost` 回环重定向 URI）的高级选项。
+
 ![首页](docs/screenshots/home.png)
 
 > 截图来自真实 WebView2 宿主与真实 C++ 后端。Minecraft 1.21.1 + Fabric 0.20.1 已实际安装并启动，Sodium 0.8.15 已通过资源库实际安装；界面中没有静态假数据。
@@ -36,18 +38,18 @@ Windows 可能会对首次下载的未签名 EXE 显示 SmartScreen 提示；可
 
 ## 零配置登录与资源通道（PCL CE 同款方案）
 
-v1.1.0 起，微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用户申请或粘贴 **Client ID / API Key**。设置在「设置 → 下载与镜像」的「零配置登录与资源通道」卡片中展示状态。
+v1.1.0 起（v1.1.1 修正微软默认流程），微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用户申请或粘贴 **Client ID / API Key**。设置在「设置 → 下载与镜像」的「零配置登录与资源通道」卡片中展示状态。
 
 | 功能 | 方案 | 用户需要填写 |
 |---|---|---|
-| Microsoft 正版登录 | **OAuth 2.0 授权码 + PKCE（S256）**：在系统浏览器打开微软官方登录页，回环地址 `http://localhost:<随机端口>/` 接收授权码，校验 `state`，再兑换 Xbox Live / XSTS / Minecraft Services。采用与 PCL CE 相同的公共 OAuth 客户端 ID（内置于程序）；也保留设备码流程作为备用。 | **无** |
+| Microsoft 正版登录 | **微软官方设备码流程（默认）**：启动器通过内置的 PCL CE 同款公共客户端申请真实设备码，显示一次性代码与微软官方验证页链接；用户在浏览器输入代码并确认后，启动器自动轮询令牌并完成 Xbox Live / XSTS / Minecraft Services 正版验证。**系统浏览器 + OAuth 2.0 授权码 + PKCE（S256）** 仅适用于你自行注册、且允许 `http://localhost:<随机端口>/` 回环回调的自有 Azure 应用 Client ID（通过旧版高级配置 / 环境变量覆盖）。 | **无** |
 | Yggdrasil Connect | LittleSkin 内置与 PCL CE 相同的公共客户端 **Client ID 1514**；其它支持 OIDC 的服务器自动使用元数据公布的 `shared_client_id`。仍保留「高级：自定义 Client ID」供未覆盖的服务器使用。 | **无（LittleSkin）** |
 | CurseForge 搜索 / 下载 / 依赖解析 | 使用 PCL CE 2.15+ 同款的 **MCIMirror** 免 Key 接口：`https://mod.mcimirror.top/curseforge`。文件下载优先走 `https://mod.mcimirror.top` 镜像，失败时回退到原始 `forgecdn.net` 链接。 | **无** |
 
 说明与边界：
 
-- 微软公共 Client ID 是一个公开的 OAuth 应用标识（`c14b0370-8d75-42f8-b329-5b60d39e319f`，来自 PCL CE 公开发布版本的内置配置），**不是密钥**；它可被环境变量 `HBC_MS_CLIENT_ID` 或旧版设置覆盖。Yggdrasil Connect 的 LittleSkin 公共 ID 来自 [PCL CE 公开源码](https://github.com/PCL-Community/PCL-CE)。
-- 授权码回调只在 `127.0.0.1` 的临时端口监听，携带随机 `state`、随机 PKCE verifier 与 S256 challenge；不匹配的回调会被拒绝（已实测）。启动器不会接触或保存你的微软密码。
+- 微软公共 Client ID 是一个公开的 OAuth 应用标识（`c14b0370-8d75-42f8-b329-5b60d39e319f`，来自 PCL CE 2.15.1 公开发布版本的内置配置），**不是密钥**；它可被环境变量 `HBC_MS_CLIENT_ID` 或旧版设置覆盖。该内置客户端仅支持设备码流程：其 Azure 注册不接受 `http://localhost` 回环重定向 URI，因此 v1.1.1 起内置 ID **不再**用于浏览器授权码流程（v1.1.0 在此处出现 `invalid_request ... redirect_uri is not valid`，已修复）。Yggdrasil Connect 的 LittleSkin 公共 ID 来自 [PCL CE 公开源码](https://github.com/PCL-Community/PCL-CE)。
+- 设备码由微软官方端点签发并轮询，一次性代码只用于你的微软账户授权；启动器不会接触或保存你的微软密码。只有你自行注册并配置了回环重定向 URI 的自有应用 Client ID 才使用浏览器 + PKCE：授权码回调仅在 `127.0.0.1` 临时端口监听，并校验随机 `state`、PKCE verifier 与 S256 challenge。
 - CurseForge 的接口与镜像由第三方提供，可能限速或暂时不可用；作者关闭「允许第三方分发」的文件没有合法免 Key 下载地址，启动器会跳过提示，不会绕过授权。
 - 传统 Yggdrasil 与自定义 Yggdrasil Connect 服务器仍可能需要服务器地址、账号 / 密码或该服务器注册的 Client ID；LittleSkin 的 Yggdrasil Connect 可直接留空 Client ID。
 - 本项目与 PCL CE / MCIMirror / LittleSkin / Mojang / Microsoft / CurseForge / Modrinth 没有隶属或背书关系；PCL CE 方案仅作为协议与公共配置兼容参考。
@@ -73,7 +75,7 @@ v1.1.0 起，微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用�
 ### 账户与联机
 
 - 离线账户（3–16 位字母数字下划线，同名离线 UUID）；多账户与主账户切换。
-- **Microsoft 登录**：PCL CE 同款浏览器授权码 + PKCE，自动用 refresh token 续期；备用设备码流程；Xbox Live → XSTS → Minecraft Services → 正版档案。
+- **Microsoft 登录**：PCL CE 同款内置公共客户端的微软官方设备码流程（默认、无需 Client ID）；自有 Azure 应用可选浏览器授权码 + PKCE；自动用 refresh token 续期，并完成 Xbox Live → XSTS → Minecraft Services → 正版档案。
 - **Yggdrasil Connect**：authlib-injector API 元数据 → OIDC 发现 → 设备授权 → `selectedProfile`。LittleSkin 免 Client ID，启动时通过 BMCLAPI 获取 `authlib-injector.jar` 并注入；传统 Yggdrasil 账号密码 / 多角色仍可用。
 - 令牌经 Windows DPAPI 加密保存，前端 API 不返回明文令牌。
 - 实例级验证方式 / 账户锁定；局域网 UDP 4445 扫描、房间码 `HBC1-…`、好友地址、TCP 延迟 / 在线检测与一键快速加入。
@@ -99,7 +101,7 @@ v1.1.0 起，微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用�
 
 1. 下载并运行 `HiteBirthCraft.exe`，等待首次运行释放内嵌 UI 资源（约 3.4 MB，仅一次）。
 2. 在「实例 → 新建实例」选择 Minecraft 版本与加载器，等待任务中心完成安装。
-3. 在「账户」添加离线 / Microsoft / Yggdrasil 账户；Microsoft 会打开系统浏览器，授权后自动加入账户。
+3. 在「账户」添加离线 / Microsoft / Yggdrasil 账户；Microsoft 登录会显示一次性设备码与「打开验证页」按钮，在浏览器输入代码并确认后会自动加入账户。
 4. 回到首页点击启动；资源库可搜索并安装 Mod、资源包、光影与整合包。
 
 资源搜索默认 Modrinth；切换到 CurseForge 不需要任何额外配置。设置页已移除 Client ID / API Key 输入框，仅保留高级覆盖能力（环境变量或旧配置）。
@@ -121,7 +123,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.0-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.1-win64.zip`。
 
 手动构建：
 
@@ -163,21 +165,21 @@ cmake --build build --target HiteBirthCraft hbc_selftest -j 4
 └─ dist/                         本地构建产物（已加入 .gitignore）
 ```
 
-## 测试与验证（v1.1.0）
+## 测试与验证（v1.1.1）
 
 - `build/hbc_selftest.exe`：**52 passed, 0 failed**；覆盖 CNG 哈希、离线 UUID、DPAPI、版本范围 / Maven / 规则、ZIP 与路径穿越、设置持久化、实例隔离、Fabric / Forge 元数据、Jar-in-Jar、依赖关系、诊断、整合包格式、房间码、HTTP Range 206 续传与任务队列。
 - **CurseForge 免 Key**（真实请求，无 API Key）：`resources.search` 搜索 `jei` 返回 600 条结果中的 Just Enough Items；`resources.details` 返回 50 个版本；针对 1.21.1 + Fabric 实例的计划选择了 JEI 19.76.1.484、MezzConfig 0.7.5、Fabric API 0.116.19+1.21.1，下载地址均为 `mod.mcimirror.top`；`resources.install` **9.1 秒完成 3 个文件**，`mods.list` 显示 3 个已启用模组。
-- **Microsoft 免 Client ID**：`accounts.msStart {mode:"oauth"}` 生成真实 `login.microsoftonline.com` 授权 URL（内置 Client ID、`response_type=code`、`code_challenge_method=S256`、43 字符 challenge、随机 `state`、`redirect_uri=http://localhost:<port>/`）；本机回环收到错误 `state` 的回调被拒绝；`mode:"device"` 使用内置 ID 从微软成功换取真实一次性设备码。
+- **Microsoft 免 Client ID（v1.1.1）**：`accounts.msStart` 不传参数或传 `{mode:"oauth"}` 且使用内置公共 Client ID 时，后端自动回退到设备码流程，返回 `mode:"device"` 与真实微软一次性 `userCode`；WebView 向导弹窗默认只有一个「获取设备码并登录（推荐）」主按钮，不再显示会触发 `redirect_uri` 错误的浏览器按钮。只有显式覆盖 `clientId` 为自有的、已注册 `http://localhost` 回环重定向 URI 的 Azure 应用时才使用浏览器 + PKCE（v1.1.0 已验证该自有用例的 PKCE / state / 回环校验逻辑）。**真实微软账户的最终浏览器授权尚未在自动化环境完成。**
 - **LittleSkin Yggdrasil Connect 免 Client ID**：`accounts.yggConnectStart` 不传 `clientId` 成功返回 LittleSkin 的设备码授权链接（内置 1514），`accounts.msStart` 同样可直接获取微软设备码；两者均可取消。
 - **单文件 EXE**：把 `build/HiteBirthCraft.exe` 单独复制到空目录（目录内只有 EXE）启动成功，无 `web/`、`resources/`、`WebView2Loader.dll`；首次启动在数据目录释放 36 个内嵌文件（约 3.43 MB），WebView2 页面、零配置设置卡片与 CurseForge 搜索均正常。
-- **真实宿主 UI**：通过 WebView2 检查设置页显示「零配置登录与资源通道」且 `#set-cf-key`、`#set-cf-base`、`#set-ms-id` 输入框数量为 0；Microsoft 向导弹窗显示 PCL CE 内置通道说明、浏览器登录与设备码两个按钮，不再出现 Client ID 要求；Yggdrasil Connect 面板显示 LittleSkin 提示与预填服务器地址。
+- **真实宿主 UI**：通过 WebView2 检查设置页显示「零配置登录与资源通道」且 `#set-cf-key`、`#set-cf-base`、`#set-ms-id` 输入框数量为 0；Microsoft 向导弹窗显示 PCL CE 内置通道说明与设备码登录主按钮，不再出现 Client ID 要求或不可用的浏览器登录按钮；Yggdrasil Connect 面板显示 LittleSkin 提示与预填服务器地址。
 - **无 API Key 安装**：`resources.install` 的 3 个 CurseForge 文件全部完成下载、哈希校验并写入实例 `mods/`；未读取或发送任何 CurseForge `x-api-key`。
 
 历史基线（v1.0.0 实测）：Minecraft 1.21.1 + Fabric 0.20.1 实际启动到标题界面；Sodium 0.8.15 经资源库安装与再次启动；mrpack 导出 → 上传 → 导入；10 个页面无 console error；内置 BGM / SMTC / 关闭到托盘。完整核对见 [docs/FEATURES.md](docs/FEATURES.md)。
 
 ## 已知限制
 
-1. **真实账户授权未完成**：本次验证到了微软与 LittleSkin 的真实设备码 / 授权端点、PKCE 参数与回环校验，但没有账户持有人交互式输入凭据，因此未声称完成真实 Microsoft / LittleSkin 账户的最终签名登录。需要你的正版账户在浏览器确认授权。
+1. **真实账户最终授权未完成**：本次验证到了微软与 LittleSkin 的真实设备码 / 授权端点（并验证了自有应用场景的 PKCE / 回环校验逻辑），但没有账户持有人交互式输入凭据，因此未声称完成真实 Microsoft / LittleSkin 账户的最终签名登录；需要你的正版账户在浏览器确认授权。v1.1.1 已修复内置微软客户端使用浏览器授权码流程时的 `invalid redirect_uri`：内置客户端改为设备码，浏览器 + PKCE 仅用于已注册回环地址的自有 Azure 应用。
 2. **CurseForge**：免 Key 通道依赖 PCL CE 同款 MCIMirror；作者禁止第三方分发的文件不能下载（界面会说明）。镜像服务可能变更或限速，届时可用高级设置覆盖 base/key（官方 API Key 仍受支持），或改用 Modrinth。
 3. **Yggdrasil Connect**：内置 LittleSkin Client ID 1514；其它服务器若既不公开 `shared_client_id` 也不在 PCL CE 内置列表，仍需在其处注册客户端并在高级选项填写；ID Token 校验了声明，但未实现完整 JOSE 签名验证。
 4. **账号 / 令牌安全**：OAuth refresh token 与访问令牌使用 DPAPI 保护；不要把配置目录分享给他人。公共 OAuth Client ID 不是秘密，但你的登录令牌是。

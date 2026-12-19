@@ -11,7 +11,7 @@
 | `TaskManager` 工作线程 | 3 | 实例安装、组件安装、资源 / 模组包下载安装、修复、更新、导入等长任务 |
 | 下载工作线程池 | 1–32（设置 `downloadThreads`，默认 16） | `DownloadPool` 内按文件粒度并行下载，每线程独立 WinHTTP 会话 |
 | 游戏监视线程 | 每运行实例 1 个（detached） | 读取 stdout/stderr、写入 `logs/hbc-game.log`、推送日志事件、退出后运行诊断 |
-| 账户授权线程 | 每登录流程 1 个 | Microsoft OAuth：回环 HTTP 回调 + PKCE + 令牌兑换；备用设备码 / Yggdrasil Connect：后台轮询，成功后完成账户创建 |
+| 账户授权线程 | 每登录流程 1 个 | Microsoft：默认设备码轮询；自有应用可用回环 HTTP 回调 + PKCE + 令牌兑换；Yggdrasil Connect：后台轮询，成功后完成账户创建 |
 
 ### 线程安全约定
 
@@ -120,11 +120,11 @@
 | 类型 | 登录 | 持久化字段 | 启动时 |
 |---|---|---|---|
 | offline | 本地规则校验 + MD5 离线 UUID | name、uuid | accessToken 固定 `0` |
-| microsoft | OAuth 2.0 授权码 + PKCE（S256）系统浏览器回环（默认），或设备码备用 → Xbox Live → XSTS → MC login → entitlements → profile | DPAPI 加密的 MC access token、MS refresh token；expiresAt、clientId、xuid | 到期前 5 分钟 refresh → 重新走 Xbox/MC 流程 |
+| microsoft | 微软官方设备码流程（默认；内置 PCL CE 公共客户端）；自有 Azure 应用可用 OAuth 2.0 授权码 + PKCE（S256）系统浏览器回环 → Xbox Live → XSTS → MC login → entitlements → profile | DPAPI 加密的 MC access token、MS refresh token；expiresAt、clientId、xuid | 到期前 5 分钟 refresh → 重新走 Xbox/MC 流程 |
 | yggdrasil | POST `/authserver/authenticate`，支持多角色选择；`/authserver/refresh` 校验续期 | DPAPI 加密 access/client token、profiles、selectedProfileId | refresh 成功后以所选角色 UUID / 名称启动 |
 | yggdrasil_connect | authlib-injector API 元数据 → OIDC discovery → device authorization → token → ID Token claims | DPAPI 加密 access/refresh token、expiresAt、tokenEndpoint、clientId、selectedProfileId | 到期前 5 分钟 refresh_token grant |
 
-微软授权码流程的 `state` 必须是随机生成并原样返回，PKCE `code_verifier` 只保存在本次 Flow 内存中；拒绝 / 过期 / state 不匹配均结束流程并写入事件。Microsoft 默认使用 PCL CE 同款的公共 OAuth Client ID（可用 `HBC_MS_CLIENT_ID` 覆盖），LittleSkin Yggdrasil Connect 默认使用 PCL CE 内置的 `1514`；两者都无需用户申请或填写。微软错误码 `XErr` 映射为中文说明（无 Xbox 档案、未成年家庭组、地区限制等）；授权被拒绝、设备码过期、轮询 `slow_down` 均处理状态并写入事件。
+内置 PCL CE 公共 Client ID 的 Azure 应用注册不支持 `http://localhost` 回环重定向 URI，因此不能用于浏览器授权码流程，默认必须走设备码；`MsStart` 对内置 Client ID 的 oauth 请求会自动回退到 device（v1.1.1）。自有的授权码流程中 `state` 必须随机生成并原样返回，PKCE `code_verifier` 只保存在本次 Flow 内存中；拒绝 / 过期 / state 不匹配均结束流程并写入事件。Microsoft 默认使用 PCL CE 同款的公共 OAuth Client ID（可用 `HBC_MS_CLIENT_ID` 覆盖），LittleSkin Yggdrasil Connect 默认使用 PCL CE 内置的 `1514`；两者都无需用户申请或填写。微软错误码 `XErr` 映射为中文说明（无 Xbox 档案、未成年家庭组、地区限制等）；授权被拒绝、设备码过期、轮询 `slow_down` 均处理状态并写入事件。
 
 ## 7. 模组与关系图
 

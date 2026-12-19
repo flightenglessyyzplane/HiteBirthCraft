@@ -206,7 +206,13 @@ Json Accounts::MsStart(const Json& params) {
     }
     if (clientId.empty()) clientId = Trim(settings.value("microsoftClientId", ""));
     if (clientId.empty()) clientId = BuiltInMsClientId();
-    std::string mode = ToLower(Trim(params.value("mode", "oauth")));
+    // PCL CE 2.15.x ships this built-in public client for the device-code flow. Its
+    // Azure app registration does not accept a localhost redirect URI, so the browser
+    // authorization-code flow must not be used with the built-in identifier. Keep the
+    // loopback + PKCE flow available only when the user overrides Client ID with an
+    // app they registered themselves.
+    std::string mode = ToLower(Trim(params.value("mode", "device")));
+    if (mode != "device" && clientId == BuiltInMsClientId()) mode = "device";
     const std::string authority = "https://login.microsoftonline.com/consumers/oauth2/v2.0/";
     if (mode != "device") {
         // PCL CE 2.15+ primary flow: Authorization Code + PKCE in the system browser,
@@ -784,7 +790,7 @@ bool Accounts::EnsureAuthlibInjector() {
 
 Json Accounts::LoadAuthlibMetadata(const std::string& server, const std::string& clientIdOverride, Json& oidcMeta,
                                    Json& apiMeta, std::string& serverName) {
-    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.1.0"}}, 25000);
+    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.1.1"}}, 25000);
     auto parsedApi = TryParseJson(apiRes.body);
     if (!apiRes.ok() || !parsedApi || !parsedApi->is_object())
         throw AppError("YGG_SERVER_UNREACHABLE", "无法访问验证服务器或它不是有效的 authlib-injector API：" + server);

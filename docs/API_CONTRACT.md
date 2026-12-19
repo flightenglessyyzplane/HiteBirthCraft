@@ -262,7 +262,7 @@ ZIP 导入格式自动识别：Modrinth `.mrpack`（`modrinth.index.json`）、C
 | `accounts.addOffline` | `{ name }` | `{ account: Account, accounts: Account[], activeAccountId: string }` |
 | `accounts.setActive` | `{ id }` | `{ activeAccountId: string, account: Account }` |
 | `accounts.remove` | `{ id }` | `{ accounts: Account[], activeAccountId: string }` |
-| `accounts.msStart` | `{ mode?: "oauth"\|"device", clientId?: string, openBrowser?: boolean }` | `{ flowId, mode, userCode, verificationUri, expiresIn, interval, message }`。默认 `oauth`：内置 PCL CE 公共 Client ID，启动系统浏览器并用 PKCE S256 + 回环回调；返回的 `verificationUri` 是微软官方授权 URL，`userCode` 为空。`device` 为设备码备用流程。 |
+| `accounts.msStart` | `{ mode?: "oauth"\|"device", clientId?: string, openBrowser?: boolean }` | `{ flowId, mode, userCode, verificationUri, expiresIn, interval, message }`。默认 `device`：使用内置 PCL CE 公共 Client ID 的微软官方设备码流程；返回真实 `userCode`、`verificationUri`（验证页）与轮询间隔。`mode:"oauth"` 仅对显式覆盖的自有 Azure 应用 `clientId` 生效（该应用须注册 `http://localhost` 回环重定向 URI）；使用内置 Client ID 请求 oauth 会自动回退为 device 并返回 `mode:"device"`。 |
 | `accounts.msStatus` | `{ flowId }` | `{ status: "pending"\|"success"\|"error"\|"expired"\|"cancelled", error?: string, account?: Account }` |
 | `accounts.yggConnectStart` | `{ server, clientId?: string }` | `{ flowId, userCode, verificationUri, expiresIn, interval, message, serverName? }` |
 | `accounts.yggStatus` | `{ flowId }` | `{ status, error?, account?: Account }` |
@@ -276,7 +276,7 @@ ZIP 导入格式自动识别：Modrinth `.mrpack`（`modrinth.index.json`）、C
 | `friends.remove` | `{ id }` | `{ friends }` |
 | `friends.ping` | `{ address }` | `{ online: boolean, latencyMs: number, error?: string }` |
 
-Microsoft 默认 OAuth 授权码流程：后端在本机 `127.0.0.1` 临时端口监听回调，校验 `state` 与 PKCE，随后在后台兑换令牌并完成 Xbox / Minecraft 验证；`accounts.cancelFlow` 可取消。备用设备码流程与 Yggdrasil Connect 仍在后台轮询。状态变化通过事件 `auth.status` / `auth.complete` 推送，同时 `accounts.*Status` 可主动查询。LittleSkin 的 Yggdrasil Connect 使用内置 PCL CE 公共客户端 ID（1514）；其它服务器可用 `shared_client_id` 或显式 `clientId`。
+Microsoft 默认设备码流程：启动器向微软设备码端点申请一次性代码后在后台轮询令牌，并完成 Xbox / Minecraft 验证；`accounts.cancelFlow` 可取消。`mode:"oauth"` + 自有 `clientId`（已注册 `http://localhost` 回环重定向 URI）时才走授权码 + PKCE：后端在本机 `127.0.0.1` 临时端口监听回调、校验 `state` 与 PKCE 后兑换令牌。Yggdrasil Connect 仍为设备码后台轮询。状态变化通过事件 `auth.status` / `auth.complete` 推送，同时 `accounts.*Status` 可主动查询。LittleSkin 的 Yggdrasil Connect 使用内置 PCL CE 公共客户端 ID（1514）；其它服务器可用 `shared_client_id` 或显式 `clientId`。
 
 ## 诊断与维护
 

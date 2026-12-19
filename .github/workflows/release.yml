@@ -38,4 +38,4 @@ jobs:
           generate_release_notes: true
           files: |
             dist/HiteBirthCraft.exe
-            dist/HiteBirthCraft-1.1.0-win64.zip
+            dist/HiteBirthCraft-1.1.1-win64.zip

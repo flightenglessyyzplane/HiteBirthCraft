@@ -2,6 +2,25 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.1.1] - 2026-12-19
+
+### 修复
+
+- **Microsoft 正版登录 `invalid_request` / `redirect_uri` 无效**：v1.1.0 默认使用 PCL CE 公共 Client ID 打开浏览器授权码 + PKCE 流程，但该内置 Azure 应用没有注册 `http://localhost:<port>/` 回环重定向 URI，微软登录页返回 `The provided value for the input parameter 'redirect_uri' is not valid`。v1.1.1 将内置公共客户端改回其实际支持、且已实测能获取真实设备码的 **微软官方设备码流程**；`accounts.msStart` 默认及"oauth + 内置 Client ID"都会自动回退到设备码，不再打开无效授权页。
+- **Microsoft 向导 UI**：主按钮改为「获取设备码并登录（推荐）」，显示真实一次性代码、验证页按钮与倒计时。浏览器 + PKCE 按钮仅在用户显式配置了自有 `microsoftClientId` 时显示（高级选项），并在说明中提示该自有 Azure 应用必须注册 `http://localhost` 回环重定向 URI。
+- **四语言文案**：设置页零配置卡片、Microsoft 向导步骤与高级浏览器登录提示同步更新（zh-CN / en-US / zh-TW / ja-JP）。
+
+### 兼容性
+
+- `accounts.msStart` 现在默认 `mode:"device"`；不传参数、传 `{mode:"oauth"}` 且使用内置 Client ID 时，返回 `mode:"device"` 与真实 `userCode`。自有 `clientId` + `{mode:"oauth"}` 仍保留回环 + PKCE 路径。
+- v1.1.1 的发布资产为单文件 `HiteBirthCraft.exe` 与 `HiteBirthCraft-1.1.1-win64.zip`。旧版 v1.1.0 已被本版本取代，建议所有用户升级。
+
+### 验证
+
+- 使用内置公共 Client ID 调用 `accounts.msStart` 默认 / `{mode:"oauth"}`，返回 `mode:"device"` 与真实微软一次性设备码；`accounts.cancelFlow` 正常。
+- 真实 WebView2 向导弹窗：无 Client ID 输入框、无不可用的默认浏览器按钮；主按钮点击后显示一次性代码和验证页链接。
+- `hbc_selftest.exe` 52 / 52 通过；仅含单个 EXE 的空目录启动正常；GitHub Actions Windows x64 构建通过。
+
 ## [1.1.0] - 2026-12-19
 
 ### 新增
@@ -42,5 +61,6 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.1.1]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/releases/tag/v1.0.0
