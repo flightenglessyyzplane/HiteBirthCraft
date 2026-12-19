@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Third-party components:
-- nlohmann/json: MIT License (see third_party/nlohmann/json.hpp header).
-- miniz: MIT License (see miniz source headers).
-- Microsoft Edge WebView2 SDK: see third_party/webview2/LICENSE.txt.
-
-Minecraft is a trademark of Mojang Synergies AB / Microsoft. This project is
-not affiliated with or endorsed by Mojang Studios or Microsoft and does not
-distribute any Minecraft game files.

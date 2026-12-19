@@ -84,7 +84,7 @@ if (Test-Path $distRoot) {
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item -LiteralPath (Join-Path $build "HiteBirthCraft.exe") -Destination (Join-Path $dist "HiteBirthCraft.exe") -Force
 Copy-Item -LiteralPath (Join-Path $root "docs") -Destination (Join-Path $dist "docs") -Recurse -Force
-foreach ($file in @("README.md", "CHANGELOG.md", "LICENSE")) {
+foreach ($file in @("README.md", "CHANGELOG.md", "LICENSE", "NOTICE.md")) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $dist $file) -Force
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $dist "licenses") | Out-Null
