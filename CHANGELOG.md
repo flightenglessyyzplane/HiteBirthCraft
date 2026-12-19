@@ -2,6 +2,29 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.2.0] - 2026-12-19
+
+### 新增
+
+- **主页工作台**：首页新增三张工具卡「独立的 .minecraft 文件夹」「Java 运行环境」「内存优化（PCL CE 风格）」，同时出现在新用户引导页；原有主页内容保留。
+- **任意文件夹新建独立 .minecraft**：新建实例向导新增「在自定义文件夹中新建 .minecraft（存档独立）」选项。主页「新建 .minecraft」按钮自动启用该项；可通过系统文件夹选择框或手动输入路径选择父文件夹，创建 `<parent>\.minecraft` 及 saves / mods / config / resourcepacks / shaderpacks / logs 子目录。目标 `.minecraft` 已存在时返回 `GAME_DIR_EXISTS`，不会覆盖已有存档。
+- **存档独立**：实例新增 `gameDirMode: default|custom`、`savesIsolated` 字段；`Store::GameDir` 动态解析自定义 `.minecraft` 路径；所有实例（含自定义目录）各有独立 saves，mods / resourcepacks / logs 等读写与安装均自动使用该目录。删除实例并删除文件时仅移除实例自己的 `.minecraft`，不删除父目录的其他文件。
+- **Java 版本选择与下载**：主页下拉为当前实例选择 Java（跟随全局或检测 / 自下载的 Java）；「下载 Java」弹层通过 Adoptium API 列出 Java 8 / 11 / 17 / 21 / 25 的 Eclipse Temurin JRE（Windows x64），优先清华 TUNA 镜像、失败回退官方 GitHub 链接，按 Adoptium SHA-256 校验后解压到 `<dataDir>/java/temurin-<major>-jre`；安装完成自动设为该实例与全局 Java，bootstrap 中标记 `managed:true`。
+- **内存优化**：`settings.memoryOptimize`（默认开启）为 Minecraft 添加调优 G1GC 参数；`settings.lockMemory`（默认关闭）使 `-Xms = -Xmx`；原本存在但未接入的 `autoMemory` 现在真正生效：无实例级内存覆盖时按物理内存一半推荐（1024–16384 MB）。实例 `memoryMinMb` / `memoryMaxMb` 仍优先。
+
+### API / 架构
+
+- 新增 `instances.createCustom`、`java.catalog`、`java.install`、`app.chooseFolder`；新增 `java.installed` 事件。`app.openFolder` 增加 `kind:"saves"`，并允许打开已绑定实例自己的自定义游戏目录（数据目录以外的其他路径仍拒绝）。
+- 新增 `src/core/java_manager.*`；`JavaDetector::Detect` 与 `ResolveExecutable` 支持 `<dataDir>/java` 下的受管运行时。Store 实例规范化现在保留自定义 gameDir，旧实例迁移为默认目录。
+- `BuildBootstrap.system` 新增 `recommendedMaxMb`；`JavaInfo` 新增 `managed`（托管下载）标记。
+
+### 验证
+
+- 真实创建的 `.minecraft` 位于自选父目录，六个游戏子目录齐全；同一目录重复创建被拒绝；打开 saves 返回成功；bootstrap 正确回显自定义路径。
+- 真实 `java.catalog` 返回 5 个版本；真实下载安装 Java 21（70.6 秒，SHA-256 通过，144.8 MB）与 Java 25 均成功，`java.exe -version` 正常，`settings.javaPath` / 实例 `javaPath` 正确更新，bootstrap `managed:true`。
+- 调优 G1GC + Xms/Xmx 参数在已安装的 Temurin 21 与 25 上均通过启动探测（退出码 0）。
+- 真实 WebView2 验证主页三张工具卡、Java 下拉与下载弹层、自定义 .minecraft 向导的状态与文案；`hbc_selftest.exe` 52 / 52 通过。
+
 ## [1.1.3] - 2026-12-19
 
 ### 修复
@@ -94,6 +117,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.2.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.0...v1.1.1

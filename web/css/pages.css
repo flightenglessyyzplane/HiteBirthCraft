@@ -688,3 +688,32 @@ html[data-theme="light"] .log-pre { background: rgba(10, 22, 40, 0.9); }
   .replace-row { grid-template-columns: 1fr 1fr auto; }
   .rel-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Home setup tools: standalone .minecraft, Java manager and memory optimisation */
+.home-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 22px; align-items: stretch; }
+.home-tool { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ht-head { display: flex; align-items: flex-start; gap: 10px; }
+.ht-ico { width: 34px; height: 34px; border-radius: 11px; flex: none; display: grid; place-items: center; color: var(--accent); background: rgba(var(--accent-rgb), .12); border: 1px solid rgba(var(--accent-rgb), .22); }
+.ht-desc { font-size: 12px; line-height: 1.55; color: var(--text-2); margin-top: 3px; }
+.ht-path { min-width: 0; font-size: 11px; margin-top: 2px; }
+.home-tool .select { width: 100%; }
+.home-tool .check { font-size: 12px; }
+.ht-checks { display: flex; flex-direction: column; gap: 7px; }
+.ht-mem { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 4px; }
+.ht-mem .badge { align-self: flex-start; max-width: 100%; }
+
+.java-download-list { display: flex; flex-direction: column; gap: 10px; }
+.java-option { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-soft); }
+.java-major { width: 64px; flex: none; text-align: center; padding: 8px 6px; border-radius: 10px; font-size: 12px; font-weight: 750; color: var(--accent); background: rgba(var(--accent-rgb), .12); }
+.java-option .btn { flex: none; }
+
+@media (max-width: 1100px) {
+  .home-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-tool:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .home-tools { grid-template-columns: minmax(0, 1fr); }
+  .home-tool:last-child { grid-column: auto; }
+  .java-option { flex-wrap: wrap; }
+  .java-option .btn { width: 100%; justify-content: center; }
+}

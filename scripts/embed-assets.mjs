@@ -34,7 +34,7 @@ entries.push({
 });
 
 const hash = crypto.createHash('sha256');
-hash.update('HiteBirthCraft runtime 1.1.0\0');
+hash.update('HiteBirthCraft runtime 1.2.0\0');
 for (const e of entries) {
   const data = fs.readFileSync(e.abs);
   e.size = data.length;

@@ -58,6 +58,8 @@ Store::Store(const fs::path& dataDir) : dataDir_(dataDir), stateFile_(dataDir / 
         {"memoryMinMb", 512},
         {"memoryMaxMb", 4096},
         {"autoMemory", true},
+        {"memoryOptimize", true},
+        {"lockMemory", false},
         {"javaPath", ""},
         {"javaWindow", "javaw"},
         {"jvmArgs", ""},
@@ -224,6 +226,8 @@ void Store::NormalizeInstance(Json& instance) const {
     ensure("tags", Json::array());
     ensure("icon", "🌿");
     ensure("locked", false);
+    ensure("gameDirMode", "default");
+    ensure("savesIsolated", true);
     if (!instance.contains("memoryMinMb")) instance["memoryMinMb"] = nullptr;
     if (!instance.contains("memoryMaxMb")) instance["memoryMaxMb"] = nullptr;
     ensure("javaPath", "");
@@ -244,7 +248,23 @@ void Store::NormalizeInstance(Json& instance) const {
     if (!instance.contains("modSources") || !instance["modSources"].is_object()) instance["modSources"] = Json::object();
     if (!instance.contains("modOrder") || !instance["modOrder"].is_array()) instance["modOrder"] = Json::array();
     if (!instance.contains("packFormat")) instance["packFormat"] = "hbc-1";
-    instance["gameDir"] = PathUtf8(GameDir(instance.value("id", "")));
+    // Custom-game-dir instances keep their user-selected .minecraft path; legacy/default
+    // instances always resolve inside the launcher's own instances directory.
+    if (instance.value("gameDirMode", "default") == "custom") {
+        std::string custom = instance.value("gameDir", "");
+        if (!custom.empty()) {
+            std::error_code ec;
+            fs::path path = U8Path(custom);
+            if (path.is_relative()) path = fs::absolute(path, ec);
+            instance["gameDir"] = PathUtf8(path.lexically_normal());
+        } else {
+            instance["gameDirMode"] = "default";
+            instance["gameDir"] = PathUtf8(InstanceDir(instance.value("id", "")) / L".minecraft");
+        }
+    } else {
+        instance["gameDirMode"] = "default";
+        instance["gameDir"] = PathUtf8(InstanceDir(instance.value("id", "")) / L".minecraft");
+    }
 }
 
 Json Store::LoadInstanceUnlocked(const fs::path& dir) {
@@ -261,6 +281,23 @@ Json Store::LoadInstanceUnlocked(const fs::path& dir) {
     } catch (...) {
         return Json();
     }
+}
+
+fs::path Store::GameDir(const std::string& id) const {
+    if (!id.empty() && id.find_first_of("/\\..") == std::string::npos) {
+        if (auto text = ReadText(InstanceFile(id))) {
+            try {
+                Json instance = Json::parse(*text);
+                if (instance.value("gameDirMode", "default") == "custom") {
+                    auto custom = instance.value("gameDir", "");
+                    if (!custom.empty()) return U8Path(custom);
+                }
+            } catch (...) {
+                // A corrupt instance.json falls back to the safe default directory.
+            }
+        }
+    }
+    return InstanceDir(id) / L".minecraft";
 }
 
 std::vector<Json> Store::ListInstances() {
@@ -291,7 +328,8 @@ Json Store::GetInstance(const std::string& id) {
 }
 
 Json Store::CreateInstance(const std::string& rawName, const std::string& versionId, const std::string& versionType,
-                           const Json& loader, const std::string& icon, const std::string& category, bool favorite) {
+                           const Json& loader, const std::string& icon, const std::string& category, bool favorite,
+                           const std::string& customGameDir) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto name = Trim(rawName);
     if (name.empty()) name = versionId.empty() ? "新的世界" : versionId;
@@ -302,6 +340,16 @@ Json Store::CreateInstance(const std::string& rawName, const std::string& versio
     if (normalizedLoader.value("type", "") == "") normalizedLoader["type"] = "vanilla";
     if (!normalizedLoader.contains("version") || normalizedLoader["version"].is_null())
         normalizedLoader["version"] = "";
+    const bool custom = !customGameDir.empty();
+    fs::path gameDir;
+    if (custom) {
+        gameDir = U8Path(customGameDir);
+        if (gameDir.filename() != L".minecraft") throw AppError("INVALID_PARAMS", "自定义游戏目录必须命名为 .minecraft");
+        if (gameDir.is_relative()) gameDir = fs::absolute(gameDir);
+        gameDir = gameDir.lexically_normal();
+    } else {
+        gameDir = InstanceDir(id) / L".minecraft";
+    }
     Json instance{
         {"id", id},
         {"name", name},
@@ -333,12 +381,14 @@ Json Store::CreateInstance(const std::string& rawName, const std::string& versio
         {"modSources", Json::object()},
         {"modOrder", Json::array()},
         {"packFormat", "hbc-1"},
-        {"gameDir", PathUtf8(GameDir(id))},
+        {"gameDirMode", custom ? "custom" : "default"},
+        {"gameDir", PathUtf8(gameDir)},
+        {"savesIsolated", true},
     };
     EnsureDir(InstanceDir(id));
-    EnsureDir(GameDir(id));
+    EnsureDir(gameDir);
     for (const auto& sub : {"mods", "resourcepacks", "shaderpacks", "saves", "config", "logs"})
-        EnsureDir(GameDir(id) / Wide(sub));
+        EnsureDir(gameDir / Wide(sub));
     SaveInstance(instance);
     Save();
     return GetInstance(id);
@@ -352,7 +402,10 @@ Json Store::SaveInstance(Json instance) {
     NormalizeInstance(instance);
     instance["updatedAt"] = NowIso();
     EnsureDir(InstanceDir(id));
-    EnsureDir(GameDir(id));
+    fs::path gameDir = instance.value("gameDirMode", "default") == "custom"
+                           ? U8Path(instance.value("gameDir", ""))
+                           : InstanceDir(id) / L".minecraft";
+    EnsureDir(gameDir);
     if (!WriteTextAtomic(InstanceFile(id), instance.dump(2)))
         throw AppError("IO_ERROR", "无法保存实例配置");
     return instance;
@@ -363,9 +416,23 @@ void Store::DeleteInstance(const std::string& id, bool deleteFiles) {
     auto instance = GetInstance(id);
     if (!instance.is_null() && instance.value("playing", false))
         throw AppError("INSTANCE_RUNNING", "实例正在运行，请先关闭游戏");
+    fs::path customGameDir;
+    if (!instance.is_null() && instance.value("gameDirMode", "") == "custom") {
+        customGameDir = U8Path(instance.value("gameDir", ""));
+    }
     std::error_code ec;
     fs::remove(InstanceFile(id), ec);
-    if (deleteFiles) RemoveTreeQuiet(InstanceDir(id));
+    if (deleteFiles) {
+        RemoveTreeQuiet(InstanceDir(id));
+        // Only remove the dedicated .minecraft folder we created for this instance.
+        // The user's chosen parent folder and unrelated files are never deleted.
+        if (!customGameDir.empty() && customGameDir.filename() == L".minecraft" && customGameDir.parent_path() != customGameDir) {
+            std::error_code sec;
+            auto canon = fs::weakly_canonical(customGameDir, sec);
+            auto rootCanon = fs::weakly_canonical(dataDir_, sec);
+            if (!sec && !canon.empty() && canon != rootCanon) RemoveTreeQuiet(canon);
+        }
+    }
     if (state_.value("activeInstanceId", "") == id) {
         auto instances = ListInstances();
         state_["activeInstanceId"] = instances.empty() ? "" : instances[0].value("id", "");

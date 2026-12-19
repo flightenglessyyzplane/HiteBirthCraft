@@ -3,6 +3,7 @@
 #include "core/crypto.hpp"
 #include "core/http.hpp"
 #include "core/java.hpp"
+#include "core/java_manager.hpp"
 
 #include <windows.h>
 #include <commdlg.h>
@@ -25,7 +26,7 @@ struct Upload {
 
 namespace {
 
-const char* kAppVersion = "1.1.3";
+const char* kAppVersion = "1.2.0";
 
 std::string JsonString(const Json& obj, const char* key, const std::string& fallback = "") {
     if (!obj.is_object() || !obj.contains(key) || !obj[key].is_string()) return fallback;
@@ -274,11 +275,24 @@ Json App::BuildBootstrap() {
     Json accounts = Accounts::PublicAccounts(store_);
     std::string activeInstance = store_->ActiveInstanceId();
     std::string activeAccount = store_->ActiveAccountId();
-    std::vector<JavaInfo> detected = JavaDetector::Detect();
+    std::vector<std::string> javaHints;
+    std::error_code javaEc;
+    const fs::path managedJavaRoot = store_->Root() / L"java";
+    if (fs::exists(managedJavaRoot, javaEc)) {
+        for (auto it = fs::directory_iterator(managedJavaRoot, fs::directory_options::skip_permission_denied, javaEc);
+             !javaEc && it != fs::directory_iterator(); it.increment(javaEc)) {
+            if (!it->is_directory(javaEc)) continue;
+            if (ToLower(PathUtf8(it->path().filename())) == "cache") continue;
+            javaHints.push_back(PathUtf8(it->path()));
+        }
+    }
+    std::vector<JavaInfo> detected = JavaDetector::Detect(javaHints);
+    const std::string managedPrefix = ToLower(PathUtf8(managedJavaRoot));
     Json javas = Json::array();
     for (const auto& j : detected) {
         javas.push_back(Json{{"path", j.path}, {"version", j.version}, {"major", j.major}, {"vendor", j.vendor},
-                             {"arch", j.arch}, {"source", j.source}, {"isDefault", j.isDefault}});
+                             {"arch", j.arch}, {"source", j.source}, {"isDefault", j.isDefault},
+                             {"managed", ToLower(j.path).rfind(managedPrefix, 0) == 0}});
     }
     auto manifest = versions_->GetManifest(false);
     auto latest = manifest.value("latest", Json::object());
@@ -296,6 +310,7 @@ Json App::BuildBootstrap() {
     else osName = "Windows (x64)";
     Json system{{"appVersion", kAppVersion}, {"dataDir", PathUtf8(store_->Root())}, {"os", osName}, {"cpu", Trim(cpu)},
                 {"totalMemMb", (int64_t)(mem.ullTotalPhys / (1024 * 1024))},
+                {"recommendedMaxMb", std::clamp<int>((static_cast<int>(mem.ullTotalPhys / (1024 * 1024)) / 2 / 512) * 512, 1024, 16384)},
                 {"webviewVersion", Utf8(webviewVersion_)}, {"webUrl", "https://app.hbc.local/index.html"},
                 {"dataUrlBase", "https://data.hbc.local"},
                 {"paths", Json{{"instances", PathUtf8(store_->InstancesDir())}, {"shared", PathUtf8(store_->SharedDir())},
@@ -620,8 +635,11 @@ Json App::HandleCall(const std::string& method, const Json& params) {
         else if (kind == "logs") target = store_->LogsDir();
         else if (kind == "exports") target = store_->ExportsDir();
         else if (kind == "data") target = store_->Root();
-        else if (kind == "instance") target = store_->GameDir(id);
-        else if (kind == "mods") target = store_->GameDir(id) / L"mods";
+        else if (kind == "instance" || kind == "saves" || kind == "mods") {
+            target = store_->GameDir(id);
+            if (kind == "saves") target /= L"saves";
+            else if (kind == "mods") target /= L"mods";
+        }
         else target = store_->Root();
         EnsureDir(target);
         std::error_code ec;
@@ -629,10 +647,36 @@ Json App::HandleCall(const std::string& method, const Json& params) {
         auto absoluteTarget = fs::weakly_canonical(target, ec);
         auto dataStr = ToLower(PathUtf8(absoluteData));
         auto targetStr = ToLower(PathUtf8(absoluteTarget));
-        if (targetStr.rfind(dataStr, 0) != 0) throw AppError("ACCESS_DENIED", "出于安全考虑，只能打开启动器数据目录内的文件夹");
+        bool allowed = targetStr.rfind(dataStr, 0) == 0;
+        if (!allowed && !id.empty()) {
+            auto inst = store_->GetInstance(id);
+            if (!inst.is_null() && inst.value("gameDirMode", "") == "custom") {
+                std::error_code gec;
+                auto gameDirCanon = fs::weakly_canonical(store_->GameDir(id), gec);
+                if (!gec) {
+                    auto gameStr = ToLower(PathUtf8(gameDirCanon));
+                    if (targetStr.rfind(gameStr, 0) == 0) allowed = true;
+                }
+            }
+        }
+        if (!allowed) throw AppError("ACCESS_DENIED", "出于安全考虑，只能打开启动器数据目录或该实例自己的游戏目录内的文件夹");
         HINSTANCE result = ShellExecuteW(hwnd_, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         if ((INT_PTR)result <= 32) throw AppError("OPEN_FAILED", "无法打开文件夹：" + PathUtf8(target));
         return Json{{"ok", true}};
+    }
+    if (method == "app.chooseFolder") {
+        BROWSEINFOW bi{};
+        bi.hwndOwner = hwnd_;
+        std::wstring title = Wide(params.value("title", "选择文件夹"));
+        bi.lpszTitle = title.c_str();
+        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+        PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
+        if (!pidl) return Json{{"cancelled", true}, {"path", ""}};
+        wchar_t path[MAX_PATH * 4]{};
+        std::string result;
+        if (SHGetPathFromIDListW(pidl, path)) result = PathUtf8(fs::path(path));
+        CoTaskMemFree(pidl);
+        return Json{{"cancelled", result.empty()}, {"path", result}};
     }
     if (method == "dialog.openFile") {
         std::string kind = params.value("kind", "all");
@@ -672,6 +716,44 @@ Json App::HandleCall(const std::string& method, const Json& params) {
     if (method == "versions.meta") return versions_->MetaSummary(params.value("versionId", ""));
     if (method == "versions.refresh") return versions_->List(Json{{"force", true}, {"limit", params.value("limit", 0)}});
 
+    if (method == "java.catalog") {
+        std::vector<int> majors;
+        if (params.contains("majors") && params["majors"].is_array()) {
+            for (const auto& m : params["majors"])
+                if (m.is_number_integer()) majors.push_back(m.get<int>());
+                else if (m.is_string()) { try { majors.push_back(std::stoi(m.get<std::string>())); } catch (...) {} }
+        }
+        if (majors.empty()) majors = {8, 11, 17, 21, 25};
+        return FetchJavaCatalog(majors, params.value("imageType", "jre"));
+    }
+    if (method == "java.install") {
+        int major = params.value("major", 0);
+        if (major < 8 || major > 64) throw AppError("INVALID_PARAMS", "不支持的 Java 主版本");
+        std::string imageType = NormalizeJavaImageType(params.value("imageType", "jre"));
+        std::string instanceId = params.value("instanceId", "");
+        if (!instanceId.empty() && !store_->HasInstance(instanceId)) throw AppError("INSTANCE_NOT_FOUND", "实例不存在或已被删除");
+        bool setDefault = params.value("setDefault", true);
+        auto self = shared_from_this();
+        std::string title = "下载并安装 Java " + std::to_string(major) + (imageType == "jdk" ? " (JDK)" : " (JRE)");
+        auto taskId = tasks_->Start("java", title, [self, major, imageType, instanceId, setDefault](TaskContext& ctx) {
+            auto info = InstallJavaRuntime(major, imageType, self->store_->Root(), ctx);
+            std::string path = info.value("path", "");
+            if (!path.empty()) {
+                if (setDefault) self->store_->UpdateSettings(Json{{"javaPath", path}});
+                if (!instanceId.empty() && self->store_->HasInstance(instanceId)) {
+                    auto inst = self->store_->GetInstance(instanceId);
+                    inst["javaPath"] = path;
+                    self->store_->SaveInstance(inst);
+                }
+                ctx.SetResult(Json{{"java", info}, {"instanceId", instanceId}, {"setDefault", setDefault}});
+                self->EmitToWeb("java.installed", Json{{"java", info}, {"instanceId", instanceId}, {"setDefault", setDefault}});
+                if (!instanceId.empty())
+                    self->EmitToWeb("instances.changed", Json{{"instances", self->EnrichInstances(self->store_->ListInstances())}});
+            }
+        }, instanceId);
+        return Json{{"taskId", taskId}, {"major", major}, {"imageType", imageType}};
+    }
+
     if (method == "instances.list") return EnrichInstances(store_->ListInstances());
     if (method == "instances.create") {
         std::string versionId = params.value("versionId", "");
@@ -701,6 +783,59 @@ Json App::HandleCall(const std::string& method, const Json& params) {
                                     [self, id](TaskContext& ctx) { self->versions_->InstallInstanceTask(ctx, id); }, id);
         EmitToWeb("instances.changed", Json{{"instances", EnrichInstances(store_->ListInstances())}});
         return Json{{"instance", EnrichInstance(inst)}, {"taskId", taskId}};
+    }
+    if (method == "instances.createCustom") {
+        std::string versionId = params.value("versionId", "");
+        if (versionId.empty()) throw AppError("INVALID_PARAMS", "请选择 Minecraft 版本");
+        auto manifest = versions_->List(Json{{"query", versionId}, {"limit", 20}});
+        bool found = false;
+        for (const auto& v : manifest["versions"])
+            if (v.value("id", "") == versionId) found = true;
+        if (!found) throw AppError("VERSION_NOT_FOUND", "版本库中找不到 " + versionId + "，请刷新版本列表");
+        Json loader = params.value("loader", Json{{"type", "vanilla"}, {"version", ""}});
+        std::string loaderType = ToLower(loader.value("type", "vanilla"));
+        std::string loaderVersion = loader.value("version", "");
+        static const std::vector<std::string> supported = {"vanilla", "fabric", "forge", "neoforge", "quilt", "cleanroom", "labymod"};
+        if (std::find(supported.begin(), supported.end(), loaderType) == supported.end())
+            throw AppError("UNSUPPORTED_LOADER", "不支持的加载器：" + loaderType);
+        if (loaderType != "vanilla" && loaderVersion.empty())
+            throw AppError("LOADER_VERSION_REQUIRED", "请选择 " + loaderType + " 的版本");
+        loader["type"] = loaderType;
+        loader["version"] = loaderType == "vanilla" ? "" : loaderVersion;
+
+        std::string parentRaw = Trim(params.value("parentDir", ""));
+        if (parentRaw.empty()) throw AppError("PARENT_DIR_REQUIRED", "请选择要在其中创建 .minecraft 的文件夹");
+        std::error_code ec;
+        fs::path parent = U8Path(parentRaw);
+        if (parent.is_relative()) parent = fs::absolute(parent, ec);
+        parent = parent.lexically_normal();
+        if (!fs::exists(parent, ec)) {
+            fs::create_directories(parent, ec);
+            if (ec) throw AppError("GAME_DIR_CREATE_FAILED", "无法访问或创建所选文件夹：" + parentRaw);
+        }
+        if (!fs::is_directory(parent, ec)) throw AppError("INVALID_PARAMS", "所选路径不是文件夹");
+        auto canonicalParent = fs::weakly_canonical(parent, ec);
+        if (!ec) parent = canonicalParent;
+        const fs::path gameDir = parent / L".minecraft";
+        if (fs::exists(gameDir, ec)) {
+            throw AppError("GAME_DIR_EXISTS", "所选文件夹下已存在 .minecraft 文件夹。为避免覆盖现有存档，请选择其他文件夹。");
+        }
+        const std::string gameDirLower = ToLower(PathUtf8(gameDir));
+        for (const auto& existing : store_->ListInstances()) {
+            if (ToLower(existing.value("gameDir", "")) == gameDirLower) {
+                throw AppError("GAME_DIR_IN_USE", "该 .minecraft 文件夹已绑定到实例：" + existing.value("name", ""));
+            }
+        }
+        std::string versionType = params.value("versionType", "release");
+        auto inst = store_->CreateInstance(params.value("name", ""), versionId, versionType, loader, params.value("icon", "🌿"),
+                                           params.value("category", "未分类"), params.value("favorite", false), PathUtf8(gameDir));
+        std::string id = inst.value("id", "");
+        store_->SetActiveInstance(id);
+        auto self = shared_from_this();
+        auto taskId = tasks_->Start("install", "安装 " + inst.value("name", versionId) + " · " + versionId + " · 独立 .minecraft",
+                                    [self, id](TaskContext& ctx) { self->versions_->InstallInstanceTask(ctx, id); }, id);
+        EmitToWeb("instances.changed", Json{{"instances", EnrichInstances(store_->ListInstances())}});
+        return Json{{"instance", EnrichInstance(inst)}, {"taskId", taskId}, {"gameDir", PathUtf8(gameDir)}};
     }
     if (method == "instances.update") {
         std::string id = params.value("id", "");

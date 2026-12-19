@@ -169,3 +169,27 @@
 - 新增任务 / 状态切换 / indeterminate 切换 / 日志区首次出现时，仅调用 `refreshTasksPanelBody()` 重建 `.tasks-panel` 内部并恢复滚动位置，抽屉、遮罩与面板节点不替换。
 - `instances.changed` 与任务结束后的 `refreshInstancesSoon` 同样只刷新任务列表；`tasks.dismiss` / `tasks.clearDone` 也不调用 `renderLayer()`。
 - 样式层给 `.ti-meta` 固定高度、nowrap 与 tabular-nums，给 `.ti-detail` 单行省略，避免变化中的字节数、速度、ETA、文件名改变行高导致列表上下抖动。
+
+
+## 12. 主页工作台：自定义 .minecraft、Java 托管与内存优化（v1.2.0）
+
+### 自定义 .minecraft 与存档独立
+
+- 实例新增 `gameDirMode`（`default` / `custom`）、`gameDir`、`savesIsolated`。默认实例仍解析为 `<dataDir>/instances/<id>/.minecraft`；自定义实例的 `gameDir` 必须是用户所选父目录下名为 `.minecraft` 的绝对路径。
+- `Store::GameDir(id)` 在磁盘上读取 `instance.json`（轻量、不触发归一化递归），`gameDirMode=custom` 时返回保存的自定义路径；因此 mods / resources / modpacks / diagnostics / EnrichInstance / 打开文件夹等所有现有的 `GameDir` 调用自动兼容自定义目录。`NormalizeInstance` 保留自定义模式与路径，旧实例自动归一化为默认模式。
+- `instances.createCustom` 先在父目录内检查 `.minecraft` 是否已存在；存在则 `GAME_DIR_EXISTS`（绝不覆盖旧存档）。成功时创建实例目录与 `.minecraft/{saves,mods,config,resourcepacks,shaderpacks,logs}`，再启动正常的版本安装任务。`Store::DeleteInstance(deleteFiles=true)` 仅额外删除自定义 `.minecraft` 目录，不动父目录其他文件。
+- 主页工具卡展示实例 `gameDir`，并提供 `app.openFolder {kind:"saves", instanceId}`；`app.openFolder` 放行数据目录及实例自己的自定义游戏目录，其余外部路径仍被拒绝。
+
+### Java 检测、下载与托管
+
+- `src/core/java_manager.*`：`FetchJavaCatalog` 对 8 / 11 / 17 / 21 / 25 调用 Adoptium `/v3/assets/latest/<major>/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse`，解析版本、大小、SHA-256、官方下载链接，并构造清华 TUNA Adoptium 镜像 URL。
+- `InstallJavaRuntime` 在任务线程中下载（TUNA 优先，Adoptium / GitHub 回退；`.part` 续传），以 Adoptium SHA-256 校验 zip，解压到 `<dataDir>/java/temurin-<major>-<imageType>`；找到 `bin/java.exe` 后用 `JavaDetector::Probe` 验证 major。重复安装同主版本若已验证存在则直接复用。
+- `java.install` 成功后写 `settings.javaPath` 与指定实例的 `javaPath`（`setDefault` 可关），发送 `java.installed`；`BuildBootstrap` 的 `JavaDetector::Detect` 传入 `<dataDir>/java/temurin-*` hints 并标记 `managed:true`；`ResolveExecutable` 在全局自动选择时也扫描托管目录。
+- 主页 JavaScript：`JAVA_MAJORS` 下载弹层（`java.catalog` → `java.install`），`java.installed` 事件更新 `state.boot.javas` 并同步实例 `javaPath`，主页下拉通过 `instances.update` 持久化。
+
+### 内存优化
+
+- `settings.memoryOptimize`（默认 true）：在 `-Xms/-Xmx` 后追加 PCL CE 风格调优 G1GC 参数（`-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 ...`，完整列表见 `launcher.cpp`），仍保留用户显式 JVM 参数。
+- `settings.lockMemory`（默认 false）：令 `minMb = maxMb`，即 `-Xms == -Xmx`。
+- `settings.autoMemory` 现在真正接入启动：只有实例没有 `memoryMinMb` / `memoryMaxMb` 时，按物理内存一半（向下取 512 MB 整数倍，限制 1024–16384 MB）计算上限，初始为 min(512, 上限)；否则使用实例 / 全局的显式值。`bootstrap.system.recommendedMaxMb` 供主页预览同一公式。
+- 主页三张卡通过 `data-change="home.memAuto|home.memOptimize|home.memLock"` 调用 `settings.update`；新字段均加入 `Store::Defaults()`，因此会被 `UpdateSettings` 的已知键白名单保留。

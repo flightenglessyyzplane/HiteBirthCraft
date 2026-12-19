@@ -228,9 +228,20 @@ Json Launcher::BuildLaunchSpec(const std::string& instanceId) {
     const auto assetsDir = shared / L"assets";
     int minMb = settings.value("memoryMinMb", 512);
     int maxMb = settings.value("memoryMaxMb", 4096);
+    const bool hasInstanceMemory = inst["memoryMinMb"].is_number() || inst["memoryMaxMb"].is_number();
+    if (settings.value("autoMemory", true) && !hasInstanceMemory) {
+        MEMORYSTATUSEX mem{};
+        mem.dwLength = sizeof(mem);
+        if (GlobalMemoryStatusEx(&mem) && mem.ullTotalPhys > 0) {
+            const int totalMb = static_cast<int>(mem.ullTotalPhys / (1024 * 1024));
+            maxMb = std::clamp((totalMb / 2 / 512) * 512, 1024, 16384);
+            minMb = std::min(512, maxMb);
+        }
+    }
     if (inst["memoryMinMb"].is_number()) minMb = inst["memoryMinMb"].get<int>();
     if (inst["memoryMaxMb"].is_number()) maxMb = inst["memoryMaxMb"].get<int>();
     if (maxMb < minMb) maxMb = minMb;
+    if (settings.value("lockMemory", false)) minMb = maxMb;
     const std::string versionName = launchVersionId;
     std::string accountType = account.value("type", "offline");
     std::string userType = accountType == "microsoft" ? "msa" : accountType == "offline" ? "legacy" : "mojang";
@@ -252,7 +263,7 @@ Json Launcher::BuildLaunchSpec(const std::string& instanceId) {
         {"user_properties", "{}"},
         {"natives_directory", PathUtf8(nativesDir)},
         {"launcher_name", "HiteBirthCraft"},
-        {"launcher_version", "1.1.3"},
+        {"launcher_version", "1.2.0"},
         {"library_directory", PathUtf8(shared / L"libraries")},
         {"classpath_separator", ";"},
         {"classpath", Join(classpath, ";")},
@@ -317,9 +328,24 @@ Json Launcher::BuildLaunchSpec(const std::string& instanceId) {
     }
     finalJvm.push_back("-Xms" + std::to_string(minMb) + "m");
     finalJvm.push_back("-Xmx" + std::to_string(maxMb) + "m");
+    // PCL CE-style memory optimisation: tuned G1GC defaults. Users can disable this
+    // switch from the home/settings panel; explicit JVM args are kept and still run
+    // after these flags when they appear later in the argument list.
+    if (settings.value("memoryOptimize", true)) {
+        static const char* tunedG1[] = {
+            "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200",
+            "-XX:+UnlockExperimentalVMOptions", "-XX:+DisableExplicitGC", "-XX:+AlwaysPreTouch",
+            "-XX:G1NewSizePercent=30", "-XX:G1MaxNewSizePercent=40", "-XX:G1HeapRegionSize=8M",
+            "-XX:G1ReservePercent=20", "-XX:G1HeapWastePercent=5", "-XX:G1MixedGCCountTarget=4",
+            "-XX:InitiatingHeapOccupancyPercent=15", "-XX:G1MixedGCLiveThresholdPercent=90",
+            "-XX:G1RSetUpdatingPauseTimePercent=5", "-XX:SurvivorRatio=32", "-XX:+PerfDisableSharedMem",
+            "-XX:MaxTenuringThreshold=1"
+        };
+        for (const char* flag : tunedG1) finalJvm.push_back(flag);
+    }
     finalJvm.push_back("-Djava.library.path=" + PathUtf8(nativesDir));
     finalJvm.push_back("-Dminecraft.launcher.brand=HiteBirthCraft");
-    finalJvm.push_back("-Dminecraft.launcher.version=1.1.3");
+    finalJvm.push_back("-Dminecraft.launcher.version=1.2.0");
 
     // Yggdrasil / Yggdrasil Connect need authlib-injector as a Java agent.
     if (accountType == "yggdrasil" || accountType == "yggdrasil_connect") {

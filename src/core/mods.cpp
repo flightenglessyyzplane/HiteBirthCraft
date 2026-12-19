@@ -998,7 +998,7 @@ Json Mods::CheckUpdates(const std::string& instanceId) {
         }
     }
     auto res = HttpPostJson("https://api.modrinth.com/v2/version_files/update", body.dump(),
-                            {{"User-Agent", "HiteBirthCraft/1.1.3 (Minecraft launcher)"}}, 30000);
+                            {{"User-Agent", "HiteBirthCraft/1.2.0 (Minecraft launcher)"}}, 30000);
     if (!res.ok()) {
         errors.push_back(res.error.empty() ? "Modrinth 更新检查失败（HTTP " + std::to_string(res.status) + "）" : res.error);
         return Json{{"updates", updates}, {"checked", 0}, {"lockedSkipped", lockedSkipped}, {"errors", errors}};

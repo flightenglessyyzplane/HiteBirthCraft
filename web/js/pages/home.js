@@ -165,6 +165,7 @@ const PAGE = {
 
     return `
     ${hero}${stats}
+    ${homeSetupHtml(ctx, inst)}
     <div class="home-cols">
       <div class="home-main">
         ${U.sectionHead(t('home.recentInstances'), `<button class="link-btn" data-action="nav" data-route="instances">${U.esc(t('home.viewAll'))}${U.icon('arrow-right')}</button>`, 'history')}
@@ -211,6 +212,28 @@ const PAGE = {
     },
     'home.retryRecs': async (ctx) => { const s = ui('home', { recs: null }); if (s.recs) { s.recs.loaded = false; s.recs.error = ''; } await PAGE.load(ctx, { force: true }); },
     'home.openResource': (ctx, el) => { ctx.openLayer('resource-detail', { source: el.dataset.source, projectId: el.dataset.projectId, projectType: el.dataset.projectType || 'mod' }); },
+    'home.javaDownload': (ctx) => {
+      const s = ui('home', { recs: null, launching: '' });
+      const instanceId = ctx.pickInstance(s);
+      ctx.openLayer('java-download', { imageType: 'jre', items: [], loading: true, loaded: false, error: '', instanceId });
+      loadJavaCatalog(ctx);
+    },
+    'home.openSaves': async (ctx, el) => {
+      try { await api.call('app.openFolder', { kind: 'saves', instanceId: el.dataset.id || '' }); }
+      catch (err) { ctx.toast('error', err?.message || String(err)); }
+    },
+    'java.retryCatalog': (ctx) => loadJavaCatalog(ctx),
+    'java.download': async (ctx, el) => {
+      const d = state.layer?.data;
+      const major = Number(el.dataset.major) || 0;
+      if (!d || !major || el.disabled) return;
+      el.disabled = true;
+      try {
+        await api.call('java.install', { major, imageType: d.imageType || 'jre', instanceId: d.instanceId || '', setDefault: true });
+        ctx.openLayer('tasks', {});
+        ctx.toast('info', t('java.downloadStarted', { major }));
+      } catch (err) { el.disabled = false; ctx.toast('error', err?.message || String(err)); }
+    },
   },
 };
 
@@ -274,6 +297,7 @@ function renderOnboarding(ctx, s) {
     </section>
     ${U.sectionHead(t('home.onboard.how'), '', 'sparkles')}
     <div class="steps-wide stagger">${steps}</div>
+    ${homeSetupHtml(ctx, null)}
     <div class="two-col" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin-top:18px;align-items:start">
       <div class="card pad">
         <div class="card-title">${U.icon('box')}${U.esc(t('home.onboard.noInstancesTitle'))}</div>
@@ -290,5 +314,139 @@ function renderOnboarding(ctx, s) {
       </div>
     </div>`;
 }
+
+const JAVA_MAJORS = [8, 11, 17, 21, 25];
+let javaCatalogReq = 0;
+
+async function loadJavaCatalog(ctx) {
+  if (state.layer?.name !== 'java-download') return;
+  const d = state.layer.data;
+  const my = ++javaCatalogReq;
+  d.loading = true; d.error = '';
+  ctx.renderLayer();
+  try {
+    const res = await api.call('java.catalog', { majors: JAVA_MAJORS, imageType: d.imageType || 'jre' });
+    if (my !== javaCatalogReq || state.layer?.name !== 'java-download' || state.layer.data !== d) return;
+    d.items = Array.isArray(res?.items) ? res.items : [];
+    d.loaded = true; d.loading = false;
+    ctx.renderLayer();
+  } catch (err) {
+    if (my !== javaCatalogReq || state.layer?.name !== 'java-download' || state.layer.data !== d) return;
+    d.loading = false; d.error = err?.message || String(err); d.loaded = true;
+    ctx.renderLayer();
+  }
+}
+
+const JAVA_LAYER = {
+  render(ctx, d) {
+    let body;
+    if (d.loading && !(d.items || []).length) {
+      body = `<div class="row gap-10 muted" style="padding:28px 4px"><span class="spinner"></span>${U.esc(t('java.loading'))}</div>`;
+    } else if (d.error) {
+      body = U.errorState(d.error, 'java.retryCatalog');
+    } else {
+      const items = (d.items || []).filter((x) => x.available !== false);
+      const failed = (d.items || []).filter((x) => x.available === false);
+      body = `<div class="java-download-list">${items.map((it) => {
+        const installed = (state.boot.javas || []).find((j) => j.managed && Number(j.major) === Number(it.major));
+        return `<div class="java-option">
+          <span class="java-major">Java ${U.esc(it.major)}</span>
+          <div class="grow"><div class="strong">${U.esc(it.version || '—')}</div>
+            <div class="tiny faint">Eclipse Temurin ${U.esc((d.imageType || 'jre').toUpperCase())} · x64 Windows · ${U.esc(U.fmtBytes(it.size || 0))}</div>
+            <div class="tiny faint">${U.esc(it.releaseName || '')}${it.updatedAt ? ' · ' + U.esc(String(it.updatedAt).slice(0, 10)) : ''}${installed ? ' · ' + U.esc(t('java.installedAt', { version: installed.version || '' })) : ''}</div></div>
+          <button class="btn ${installed ? 'soft' : 'primary'} sm" data-action="java.download" data-major="${U.esc(it.major)}" ${d.downloading ? 'disabled' : ''}>${U.icon(installed ? 'check-circle' : 'download')}${U.esc(installed ? t('java.useInstalled') : t('java.download'))}</button>
+        </div>`;
+      }).join('') || U.emptyState({ iconName: 'download', title: t('java.empty'), text: t('java.emptyHint'), compact: true })}</div>
+      ${failed.length ? `<div class="warn-box mt-12">${U.icon('alert')}<div class="grow"><div>${U.esc(t('java.someUnavailable'))}</div>${failed.map((x) => `<div class="tiny mt-4">Java ${U.esc(x.major)}：${U.esc(x.error || t('java.unavailable'))}</div>`).join('')}</div></div>` : ''}`;
+    }
+    return `<div class="modal wide" role="dialog" aria-modal="true" aria-label="${U.esc(t('java.title'))}">
+      <div class="layer-head"><div class="layer-titles"><h2>${U.icon('cpu')} ${U.esc(t('java.title'))}</h2><div class="layer-sub">${U.esc(t('java.sub'))}</div></div><button class="icon-btn layer-x" data-action="layer.close" aria-label="${U.esc(t('common.close'))}">${U.icon('x')}</button></div>
+      <div class="layer-body">${body}
+        <div class="info-box mt-16">${U.icon('shield')}<div>${U.esc(t('java.sourceNote'))}</div></div>
+      </div>
+      <div class="layer-foot"><div class="foot-left tiny faint">${U.icon('download')}<span>${U.esc(t('java.footNote'))}</span></div><button class="btn ghost" data-action="layer.close">${U.esc(t('common.close'))}</button></div>
+    </div>`;
+  },
+};
+
+function homeSetupHtml(ctx, inst) {
+  const settings = state.settings || {};
+  const javas = state.boot.javas || [];
+  const selected = inst ? (inst.javaPath || '') : '';
+  const globalJava = javas.find((j) => j.path === settings.javaPath) || javas.find((j) => j.isDefault) || javas[0] || null;
+  const activeJava = javas.find((j) => j.path === (inst?.javaPath || settings.javaPath)) || javas.find((j) => j.isDefault) || javas[0] || null;
+  const globalLabel = globalJava ? `Java ${globalJava.major || '?'} · ${globalJava.vendor || 'Java'}` : t('home.java.autoDetect');
+  const options = javas.map((j) => `<option value="${U.esc(j.path)}" ${selected === j.path ? 'selected' : ''}>Java ${U.esc(j.major || '?')} · ${U.esc(j.vendor || 'Java')}${j.managed ? ' · ' + U.esc(t('home.java.downloaded')) : ''}</option>`).join('');
+  const customSelected = selected && !javas.some((j) => j.path === selected)
+    ? `<option value="${U.esc(selected)}" selected>${U.esc(t('home.java.customPath'))} · ${U.esc(shortPath(selected, 34))}</option>` : '';
+  const javaSelect = inst ? `<select class="select" id="home-java-select" data-focus="home-java-select" data-change="home.javaSelect" aria-label="${U.esc(t('home.java.select'))}"><option value="" ${selected === '' ? 'selected' : ''}>${U.esc(t('home.java.followGlobal', { name: globalLabel }))}</option>${customSelected}${options}</select>` : `<div class="info-box">${U.icon('info')}<div>${U.esc(t('home.java.noInstanceHint'))}</div></div>`;
+
+  const recommendedMax = Number(state.boot.system?.recommendedMaxMb) || 4096;
+  const hasInstMax = inst && inst.memoryMaxMb != null && Number.isFinite(Number(inst.memoryMaxMb));
+  const hasInstMin = inst && inst.memoryMinMb != null && Number.isFinite(Number(inst.memoryMinMb));
+  let effMax = settings.autoMemory !== false && !hasInstMax ? recommendedMax : Number(settings.memoryMaxMb) || 4096;
+  if (hasInstMax) effMax = Number(inst.memoryMaxMb);
+  let effMin = settings.autoMemory !== false && !hasInstMin ? Math.min(512, effMax) : Number(settings.memoryMinMb) || 512;
+  if (hasInstMin) effMin = Number(inst.memoryMinMb);
+  if (effMin > effMax) effMin = effMax;
+  if (settings.lockMemory) effMin = effMax;
+  const gamePath = inst?.gameDir || t('home.tools.noInstance');
+  const savesNote = inst?.gameDir ? `${inst.gameDir.replace(/[\\/]+$/, '')}\\.minecraft\\saves` : '';
+
+  return `<div class="home-tools">
+    <section class="card pad home-tool">
+      <div class="ht-head"><span class="ht-ico">${U.icon('folder')}</span><div><div class="card-title">${U.esc(t('home.tools.mcTitle'))}</div><div class="ht-desc">${U.esc(t('home.tools.mcDesc'))}</div></div></div>
+      <div class="path-box ht-path" title="${U.esc(gamePath)}"><span class="grow ellipsis">${U.esc(gamePath)}</span></div>
+      <div class="row gap-8 wrap mt-12">
+        <button class="btn primary sm" data-action="instance.newWizard" data-custom-dir="1">${U.icon('plus')}${U.esc(t('home.tools.newMc'))}</button>
+        ${inst ? `<button class="btn ghost sm" data-action="home.openSaves" data-id="${U.esc(inst.id)}">${U.icon('save')}${U.esc(t('home.tools.openSaves'))}</button>` : ''}
+        <span class="badge green">${U.icon('shield')}${U.esc(t('home.tools.savesIsolated'))}</span>
+      </div>
+      <div class="hint mt-8">${U.esc(t('home.tools.mcHint'))}${savesNote ? ` · ${U.esc(savesNote)}` : ''}</div>
+    </section>
+    <section class="card pad home-tool">
+      <div class="ht-head"><span class="ht-ico">${U.icon('cpu')}</span><div><div class="card-title">${U.esc(t('home.tools.javaTitle'))}</div><div class="ht-desc">${U.esc(t('home.tools.javaDesc'))}</div></div></div>
+      ${javaSelect}
+      <div class="row gap-8 wrap mt-12">
+        <button class="btn sm" data-action="home.javaDownload">${U.icon('download')}${U.esc(t('home.tools.javaDownload'))}</button>
+        <span class="badge ${activeJava ? 'green' : 'amber'}">${U.icon('cpu')}${U.esc(activeJava ? `Java ${activeJava.major || '?'} · ${activeJava.vendor || 'Java'}` : t('home.javaMissing'))}</span>
+      </div>
+      <div class="hint mt-8">${U.esc(t('home.java.hint'))}</div>
+    </section>
+    <section class="card pad home-tool">
+      <div class="ht-head"><span class="ht-ico">${U.icon('memory')}</span><div><div class="card-title">${U.esc(t('home.tools.memTitle'))}</div><div class="ht-desc">${U.esc(t('home.tools.memDesc'))}</div></div></div>
+      <div class="ht-checks">
+        <label class="check"><input type="checkbox" data-change="home.memAuto" ${settings.autoMemory !== false ? 'checked' : ''}><span>${U.esc(t('home.mem.auto'))}</span></label>
+        <label class="check"><input type="checkbox" data-change="home.memOptimize" ${settings.memoryOptimize !== false ? 'checked' : ''}><span>${U.esc(t('home.mem.optimize'))}</span></label>
+        <label class="check"><input type="checkbox" data-change="home.memLock" ${settings.lockMemory ? 'checked' : ''}><span>${U.esc(t('home.mem.lock'))}</span></label>
+      </div>
+      <div class="ht-mem"><span class="badge accent">${U.icon('memory')}${U.esc(t('home.mem.effective', { min: Math.round(effMin), max: Math.round(effMax) }))}</span><span class="tiny faint">${U.esc(t('home.mem.hint'))}</span></div>
+    </section>
+  </div>`;
+}
+
+function shortPath(path, max = 36) {
+  const s = String(path || '');
+  if (s.length <= max) return s;
+  return `${s.slice(0, 10)}…${s.slice(-(max - 11))}`;
+}
+
+PAGE.changes = {
+  'home.javaSelect': async (ctx, el) => {
+    const s = ui('home', { recs: null, launching: '' });
+    const inst = ctx.instanceById(ctx.pickInstance(s));
+    if (!inst) return;
+    try {
+      await api.call('instances.update', { id: inst.id, patch: { javaPath: el.value || '' } });
+      await ctx.refreshBootstrap();
+      ctx.toast('success', t('toast.javaSelected'));
+    } catch (err) { ctx.toast('error', err?.message || String(err)); ctx.rerender(); }
+  },
+  'home.memAuto': async (ctx, el) => { try { await ctx.persistSettings({ autoMemory: !!el.checked }, { rerender: true }); } catch { /* toast handled */ } },
+  'home.memOptimize': async (ctx, el) => { try { await ctx.persistSettings({ memoryOptimize: !!el.checked }, { rerender: true }); } catch { /* toast handled */ } },
+  'home.memLock': async (ctx, el) => { try { await ctx.persistSettings({ lockMemory: !!el.checked }, { rerender: true }); } catch { /* toast handled */ } },
+};
+
+PAGE.layers = { 'java-download': JAVA_LAYER };
 
 export default PAGE;

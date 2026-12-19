@@ -68,3 +68,15 @@
 | 修复任务中心运行时抽搐 / 闪烁 | `updateTasksLayer` 原地更新进度、meta、详情、日志；仅新增任务 / 状态变化 / indeterminate / 日志区首次出现时调用 `refreshTasksPanelBody` 重建列表面板，不重建抽屉与遮罩；`instances.changed`、`refreshInstancesSoon`、dismiss / clearDone 均改为局部刷新 | **真实 WebView2 实测**：120 次高频 `task.updated` 后 drawer / backdrop / panel / item / bar / meta 节点引用完全不变，列表高度恒为 103.5 px，drawer 动画保持 finished；完成与延迟刷新后也不重播动画 |
 | 稳定任务行高 | `.ti-meta` 固定 17px 高度、不换行、tabular-nums；`.ti-detail` 单行省略 | 极端速度 / ETA / 长文件名合成数据下高度变化 < 0.2 px |
 | 首次任务更新正确渲染 | `onTaskUpdated` 使用 `current = tasks[0]`（新增时）避免 `tasks[-1]` 未定义 | 首次插入任务后 `.task-item` 与进度条立即创建；无 console error |
+
+
+## v1.2.0 增补（主页独立 .minecraft、Java 管理与内存优化）
+
+| 需求 | 实现 | 验证 |
+|---|---|---|
+| 主页在任意文件夹建立新 .minecraft | 主页工具卡 → `instance.newWizard`（customDir）→ `instances.createCustom`；系统文件夹选择框 `app.chooseFolder`；父目录可输入；向导确认页显示目标路径与存档独立徽标 | **真实 WebView2 + API 实测**：自定义父目录下创建 `.minecraft`、`gameDirMode:custom`、`savesIsolated:true`、六个子目录齐全；同目录重复创建返回 `GAME_DIR_EXISTS`；bootstrap 正确返回路径 |
+| 存档独立 | `Store::GameDir` 解析自定义实例目录；所有实例使用独立 saves；主页显示 saves 路径并可 `app.openFolder kind:saves`；删除实例仅移除自己的 .minecraft | 实测 saves / mods / config / resourcepacks / shaderpacks / logs 均在新目录生成；打开存档文件夹 API 返回 ok；数据目录/自定义目录安全白名单实现 |
+| 内存优化（PCL CE 风格） | 新增 `memoryOptimize`（调优 G1GC）、`lockMemory`（Xms=Xmx）；`autoMemory` 接入启动；实例内存覆盖优先；主页三个开关与生效值预览 | 设置默认/更新 API 实测；推荐值 16 GB 物理内存 → 7680 MB；完整调优参数在真实 Temurin 21 与 25 上 `java.exe -version` 退出码 0；`hbc_selftest` 52 / 52 |
+| 主页 Java 版本选择 | 主页 Java 下拉列出检测 / 托管 Java，支持跟随全局与按实例 `javaPath` 持久化；`java.installed` 事件即时更新 | 真实 WebView2 中下拉存在 4 个选项并预选已下载 Temurin 21；instances.update 持久化后 bootstrap 回显 |
+| 主页 Java 下载 | `java.catalog`（Adoptium 最新 JRE 8/11/17/21/25，TUNA 镜像 + 官方回退）与 `java.install` 后台任务：SHA-256 校验、解压、探测、设置全局/实例 Java | **真实下载安装**：Java 21（70.6 s、49.1 MB zip、144.8 MB 解压、21.0.13.1）与 Java 25（25.0.5.1）成功；`managed:true`；catalog 5/5 可用；下载弹层显示 5 个版本与已安装状态 |
+| 本土化 | 新增约 50 个 i18n key，覆盖 zh-CN / en-US / zh-TW / ja-JP；主页三卡、向导文件夹字段、Java 下载弹层与错误提示全部本地化 | 四种语言 `node --check` 通过；真实宿主中文文案检查通过 |

@@ -38,7 +38,9 @@ type Settings = {
   musicTrack: string;                   // 见 bootstrap.musicTracks[].id
   memoryMinMb: number;
   memoryMaxMb: number;
-  autoMemory: boolean;
+  autoMemory: boolean;                  // true 且无实例级内存覆盖时按物理内存推荐
+  memoryOptimize: boolean;              // 调优 G1GC 参数（默认 true）
+  lockMemory: boolean;                  // -Xms = -Xmx（PCL CE 风格，默认 false）
   javaPath: string;                     // "" = 自动
   javaWindow: "javaw" | "java";
   jvmArgs: string;
@@ -54,13 +56,15 @@ type Settings = {
   closeToTray: boolean;
 };
 
-type JavaInfo = { path: string; version: string; major: number; vendor: string; arch: string; source: string; isDefault?: boolean };
+type JavaInfo = { path: string; version: string; major: number; vendor: string; arch: string; source: string; isDefault?: boolean; managed?: boolean };
 
 type Instance = {
   id: string; name: string; versionId: string; versionType: string; // release/snapshot/old_beta/old_alpha
   loader: { type: "vanilla"|"fabric"|"forge"|"neoforge"|"quilt"|"cleanroom"|"labymod"; version: string };
   loaderVersionId: string;              // 空串表示仅原版；否则为实际启动的派生版本 id
-  gameDir: string;                      // 实例隔离目录（绝对路径）
+  gameDir: string;                      // 实例隔离目录（绝对路径；默认为 instances/<id>/.minecraft）
+  gameDirMode: "default" | "custom";   // custom = 用户自选父目录下的新 .minecraft
+  savesIsolated: boolean;               // 每个实例独立 saves；v1.2.0 新实例为 true
   createdAt: string; updatedAt: string; lastPlayed: string; // ISO 或 ""
   favorite: boolean; category: string; tags: string[]; icon: string; // icon 是 emoji 或短文本
   locked: boolean;
@@ -132,7 +136,8 @@ type Bootstrap = {
 | `dialog.openFile` | `{ kind: "image"\|"audio"\|"java"\|"archive"\|"all" }` | `{ path: string\|null, cancelled: boolean }` |
 | `dialog.saveFile` | `{ kind: "archive"\|"report"\|"json", defaultName: string }` | `{ path: string\|null, cancelled: boolean }` |
 | `app.openExternal` | `{ target: string }`（https URL 或本机路径） | `{ ok: true }` |
-| `app.openFolder` | `{ path?: string, kind?: "instances"\|"logs"\|"exports"\|"data"\|"instance"\|"mods", instanceId?: string }` | `{ ok: true }` |
+| `app.chooseFolder` | `{ title?: string }`（系统文件夹选择框） | `{ cancelled: boolean, path: string }` |
+| `app.openFolder` | `{ path?: string, kind?: "instances"\|"logs"\|"exports"\|"data"\|"instance"\|"mods"\|"saves", instanceId?: string }` | `{ ok: true }`；允许数据目录或已绑定实例自己的自定义游戏目录内路径 |
 | `system.clipboardRead` | `{}` | `{ text: string }` |
 | `system.clipboardWrite` | `{ text: string }` | `{ ok: true }` |
 | `window.control` | `{ action: "minimize"\|"maximize"\|"close"\|"drag" }` | `{ ok: true, maximized?: boolean }` |
@@ -152,6 +157,9 @@ type Bootstrap = {
 | `versions.meta` | `{ versionId: string }` | `{ id, type, mainClass, javaMajor, assets: string, librariesCount, sizeHint, releaseTime }` |
 | `instances.list` | `{}` | `Instance[]` |
 | `instances.create` | `{ name, versionId, versionType?, loader?: {type, version}, icon?, category?, favorite? }` | `{ instance: Instance, taskId: string }`（立即返回；后台安装，完成后 `task.updated`，失败会回写 `installing=false`） |
+| `instances.createCustom` | `{ name, versionId, versionType?, loader?: {type, version}, icon?, category?, favorite?, parentDir }` | `{ instance, taskId, gameDir }`：在 `parentDir\.minecraft` 创建全新游戏目录并绑定实例；目标已存在时抛 `GAME_DIR_EXISTS`（不会覆盖）；存档 / 模组 / 配置独立 |
+| `java.catalog` | `{ majors?: number[], imageType?: "jre"\|"jdk" }` | `{ imageType, items: [{ major, available, version, releaseName, filename, size, checksum, mirrorUrl, officialUrl, ... }] }`；Adoptium 最新 Temurin 资产，单项失败返回 `{available:false,error}` |
+| `java.install` | `{ major, imageType?: "jre"\|"jdk", instanceId?: string, setDefault?: boolean }` | `{ taskId, major, imageType }`；后台下载（SHA-256 校验）、解压到 `<dataDir>/java/temurin-<major>-<type>`，成功时将实例 / 全局 `javaPath` 指向它并推送 `java.installed` |
 | `instances.update` | `{ id, patch: Partial<Instance> }` | `{ instance: Instance, instances: Instance[] }` |
 | `instances.delete` | `{ id, deleteFiles?: boolean }` | `{ ok: true, instances: Instance[] }` |
 | `instances.duplicate` | `{ id, name? }` | `{ instance: Instance, instances: Instance[] }`（复制实例配置与 gameDir） |
@@ -311,6 +319,7 @@ type HealthItem = { id: string; label: string; status: "ok"|"warn"|"missing"|"er
 | `auth.status` | `{ flowId, status, message? }` |
 | `auth.complete` | `{ flowId, ok, account?: Account, error?: string }` |
 | `versions.updated` | `{ latest, count, fetchedAt }` |
+| `java.installed` | `{ java: JavaInfo, instanceId: string, setDefault: boolean }` |
 | `toast` | `{ level: "info"|"success"|"warning"|"error", message }` |
 
 ## 前端实现约定

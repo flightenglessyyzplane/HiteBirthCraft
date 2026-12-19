@@ -21,6 +21,8 @@
 
 </div>
 
+> **v1.2.0 主页新功能**：主页新增「独立的 .minecraft 文件夹」「Java 运行环境」「内存优化」三张工具卡。可在任意文件夹新建 `.minecraft` 并创建独立实例（存档独立），为当前实例选择 / 下载 Java 8·11·17·21·25（Eclipse Temurin，JRE 镜像 + SHA-256 校验），并开启自动内存、调优 G1GC 与 Xms = Xmx 锁定。
+>
 > **v1.1.3 任务中心修复**：任务运行中只原地更新进度条、速度、ETA、详情文本，不再在每个 `task.updated` 事件上重绘整个任务抽屉 / 列表；抽屉、背景遮罩、任务条目与进度动画保持同一 DOM 节点，列表行高固定，消除「抽搐」、闪烁与滚动 / 动画重置。
 >
 > **v1.1.2 登录修复**：修复登录完成阶段遇到 JSON `null` 字段时触发 `[json.exception.type_error.306] cannot use value() with null` 的问题（OAuth / Xbox / Minecraft 响应现在全部类型安全读取）。内置 PCL CE 公共客户端默认使用 **微软官方设备码登录**，无需 Client ID，也不会再打开带有未注册 `redirect_uri` 的授权页。系统浏览器 + PKCE 仅作为自有 Azure 应用（已在 Microsoft Entra 注册 `http://localhost` 回环重定向 URI）的高级选项。
@@ -65,6 +67,13 @@ v1.1.0 起（v1.1.1 修正微软默认流程，v1.1.2 修复登录完成阶段�
 - 每个实例有隔离的 `.minecraft` 目录（mods / config / saves / resourcepacks / shaderpacks）；支持名称、图标、分类、标签、收藏、更新锁、复制、删除、打开目录与完整性修复。
 - 组件管理：原版、Fabric、Forge、NeoForge、Quilt、Cleanroom、LabyMod 4，支持添加 / 替换 / 升级 / 移除。
 
+### 主页工作台：独立 .minecraft、Java 与内存优化（v1.2.0）
+
+- **新建独立 .minecraft**：主页工具卡的「新建 .minecraft」打开新建实例向导并启用自定义目录；可通过系统文件夹选择按钮或输入路径选择任意父文件夹，在 `<parent>\.minecraft` 下创建全新游戏目录与实例，自动生成 `saves` / `mods` / `config` / `resourcepacks` / `shaderpacks` / `logs`。若目标 `.minecraft` 已存在则拒绝创建，绝不覆盖旧存档。
+- **存档独立**：每个实例（含自选父目录的新 `.minecraft`）拥有独立的 `saves` 目录；主页显示实际游戏目录，并提供「打开存档文件夹」。删除实例并选择删除文件时，只删除该实例自己的 `.minecraft`，不会删除所选父目录中的其他文件。
+- **Java 版本选择与下载**：主页可为当前实例选择「跟随全局默认」或任意已检测 / 自下载的 Java。下载器从 Adoptium API 列出 Java **8 / 11 / 17 / 21 / 25** 的 Eclipse Temurin JRE（Windows x64），优先清华 TUNA Adoptium 镜像、官方链接回退，并校验 Adoptium SHA-256；安装到 `<dataDir>/java/temurin-<major>-jre` 后自动设为当前实例与全局默认。
+- **内存优化（PCL CE 风格）**：自动内存（按物理内存一半推荐，1024–16384 MB；本机 16 GB 推荐 7680 MB）、调优 G1GC 参数、锁定 `Xms = Xmx` 三个开关；实例单独设置的内存值优先于自动设置。真实安装的 Temurin 21 / 25 已通过 `-Xms/-Xmx` 与完整调优参数启动验证。
+
 ### 资源、Mod 与整合包
 
 - **Modrinth + CurseForge** 双来源，覆盖模组、整合包、资源包、光影；中文关键词扩展（「钠 → sodium」「机械动力 → create」等）。
@@ -102,7 +111,7 @@ v1.1.0 起（v1.1.1 修正微软默认流程，v1.1.2 修复登录完成阶段�
 ## 快速开始
 
 1. 下载并运行 `HiteBirthCraft.exe`，等待首次运行释放内嵌 UI 资源（约 3.4 MB，仅一次）。
-2. 在「实例 → 新建实例」选择 Minecraft 版本与加载器，等待任务中心完成安装。
+2. 在「实例 → 新建实例」选择 Minecraft 版本与加载器，等待任务中心完成安装；或直接使用主页「独立的 .minecraft 文件夹」卡的「新建 .minecraft」，通过文件夹按钮选择任意父目录并在其中创建独立游戏目录。主页同时提供 Java 版本选择 / 下载与内存优化开关。
 3. 在「账户」添加离线 / Microsoft / Yggdrasil 账户；Microsoft 登录会显示一次性设备码与「打开验证页」按钮，在浏览器输入代码并确认后会自动加入账户。
 4. 回到首页点击启动；资源库可搜索并安装 Mod、资源包、光影与整合包。
 
@@ -125,7 +134,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.3-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.2.0-win64.zip`。
 
 手动构建：
 
@@ -167,10 +176,13 @@ cmake --build build --target HiteBirthCraft hbc_selftest -j 4
 └─ dist/                         本地构建产物（已加入 .gitignore）
 ```
 
-## 测试与验证（v1.1.3）
+## 测试与验证（v1.2.0）
 
 - `build/hbc_selftest.exe`：**52 passed, 0 failed**；覆盖 CNG 哈希、离线 UUID、DPAPI、版本范围 / Maven / 规则、ZIP 与路径穿越、设置持久化、实例隔离、Fabric / Forge 元数据、Jar-in-Jar、依赖关系、诊断、整合包格式、房间码、HTTP Range 206 续传与任务队列。
 - **CurseForge 免 Key**（真实请求，无 API Key）：`resources.search` 搜索 `jei` 返回 600 条结果中的 Just Enough Items；`resources.details` 返回 50 个版本；针对 1.21.1 + Fabric 实例的计划选择了 JEI 19.76.1.484、MezzConfig 0.7.5、Fabric API 0.116.19+1.21.1，下载地址均为 `mod.mcimirror.top`；`resources.install` **9.1 秒完成 3 个文件**，`mods.list` 显示 3 个已启用模组。
+- **主页独立 .minecraft 与存档独立（v1.2.0）**：`instances.createCustom` 在选定父目录创建全新 `.minecraft` 并绑定实例（`gameDirMode:custom`、`savesIsolated:true`）；实测生成 config / logs / mods / resourcepacks / saves / shaderpacks 六个子目录；对同一父目录再次创建返回 `GAME_DIR_EXISTS`，未覆盖已有目录；`app.openFolder {kind:"saves"}` 返回 `{ok:true}`；bootstrap 正确返回自定义 gameDir。
+- **Java 下载与选择（v1.2.0）**：`java.catalog` 返回 8 / 11 / 17 / 21 / 25 五个真实 Adoptium 条目（均含 TUNA 镜像、官方链接与 64 位 SHA-256 校验值）。真实通过 TUNA 下载并安装 Temurin JRE **21.0.13.1**（49,108,427 字节，70.6 秒完成，解压后 315 个文件 / 144.8 MB）；`settings.javaPath` 与实例 `javaPath` 自动更新，bootstrap 中 `managed:true`。另安装 **25.0.5.1** 成功；两者 `java.exe -version` 正常，完整调优 G1GC 参数在 Java 21 与 25 上均以退出码 0 通过。
+- **主页 UI（v1.2.0）**：真实 WebView2 中主页显示三张工具卡；Java 下拉有 4 个选项并预选已下载的 Temurin 21；内存卡显示“初始 512 MB · 最大 7680 MB”；点「新建 .minecraft」打开的向导中自定义文件夹复选框默认勾选、父目录输入 / 文件夹按钮 / 存档独立说明齐全；Java 下载弹层显示 5 个版本与已安装状态。
 - **任务中心防抖（v1.1.3）**：真实 WebView2 中注入 120 次高频 `task.updated` 合成进度（0–99%、极端 bytes / speed / ETA / 超长文件名），验证 `.drawer`、`.layer-backdrop`、`.tasks-panel`、任务条目、进度条与元信息节点始终是同一 DOM 节点；列表高度恒定（103.5 px），抽屉动画保持 `finished` 不重播；日志出现、任务完成与延迟的实例刷新后抽屉仍不重建。
 - **Microsoft 登录 JSON 兼容（v1.1.2）**：`CompleteMicrosoft`、Microsoft 令牌轮询 / 授权码兑换、设备码申请、`ExtractOidcError` 与令牌刷新路径中的全部 JSON 字段读取改为 `JsonString` / `JsonInt` / `XblDisplayClaimUhs`；对 `refresh_token: null`、`expires_in: null`、`Token: null`、`DisplayClaims.xui` 缺失、`skins[0]` 缺失等返回默认值或明确错误，不再触发 `cannot use value() with null`。构建通过并继续返回真实微软一次性设备码；真实账户最终授权需用户完成浏览器确认。
 - **Microsoft 免 Client ID（v1.1.1）**：`accounts.msStart` 不传参数或传 `{mode:"oauth"}` 且使用内置公共 Client ID 时，后端自动回退到设备码流程，返回 `mode:"device"` 与真实微软一次性 `userCode`；WebView 向导弹窗默认只有一个「获取设备码并登录（推荐）」主按钮，不再显示会触发 `redirect_uri` 错误的浏览器按钮。只有显式覆盖 `clientId` 为自有的、已注册 `http://localhost` 回环重定向 URI 的 Azure 应用时才使用浏览器 + PKCE（v1.1.0 已验证该自有用例的 PKCE / state / 回环校验逻辑）。**真实微软账户的最终浏览器授权尚未在自动化环境完成。**
@@ -192,7 +204,9 @@ cmake --build build --target HiteBirthCraft hbc_selftest -j 4
 7. **SMTC 与歌词**：原生 SMTC 初始化与更新已实测；未安装 Lyricify Lite 验证第三方歌词读取。
 8. **语言**：`zh-CN`、`en-US` 全量；`zh-TW`、`ja-JP` 为核心界面部分本地化，新版本零配置相关说明已翻译，其余键回退英文。
 9. **旧版游戏 / 非标准加载器**：Alpha / Beta 的 `legacy` 虚拟目录映射与非常规旧 Forge 安装器命名未实机验证。
-10. 本项目与 Mojang Studios / Microsoft / CurseForge / Modrinth / PCL CE 无关联，也不包含任何 Mojang 游戏文件。使用须遵守 Minecraft EULA、各资源平台条款及当地法律。Minecraft 是 Mojang Studios 的商标。
+10. **Java 下载**：仅提供 Windows x64 的 Eclipse Temurin JRE；需要网络访问 Adoptium API 与 TUNA / GitHub 下载源。镜像或下载失败时不影响使用系统已检测到的 Java；不会自动更新已下载的 Java（同主版本再次选择会复用已安装运行时）。
+11. **自定义 .minecraft 文件夹**：目标 `.minecraft` 必须事先不存在；如果之后手动移动或重命名该目录，实例将无法找到原游戏数据。删除实例并勾选删除文件会永久移除该 `.minecraft` 及其内容（仅删除这一个目录，不删除父目录的其他文件）。
+12. 本项目与 Mojang Studios / Microsoft / CurseForge / Modrinth / PCL CE 无关联，也不包含任何 Mojang 游戏文件。使用须遵守 Minecraft EULA、各资源平台条款及当地法律。Minecraft 是 Mojang Studios 的商标。
 
 ## 开源、文档与许可
 

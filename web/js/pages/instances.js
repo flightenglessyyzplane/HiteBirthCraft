@@ -29,6 +29,7 @@ function rerenderIf(ctx, routes) {
 function wizardDefaults(preset = {}) {
   return {
     step: preset.versionId ? 1 : 0, name: '', icon: '📦', category: '', favorite: false,
+    customDirEnabled: !!preset.customDirEnabled, parentDir: preset.parentDir || '',
     versionsTypeFilter: 'release', versionQuery: '', versions: null, versionsTotal: 0,
     versionsLoading: false, versionsError: '', versionsLatest: null,
     selectedVersion: preset.versionId || '', selectedVersionType: preset.versionType || 'release',
@@ -39,7 +40,7 @@ function wizardDefaults(preset = {}) {
 
 function openWizard(ctx, preset = {}) {
   const w = wizardDefaults(preset);
-  w.name = `${t('wizard.defaultName')} ${(state.boot.instances || []).length + 1}`;
+  w.name = `${t(preset.customDirEnabled ? 'wizard.customDefaultName' : 'wizard.defaultName')} ${(state.boot.instances || []).length + 1}`;
   state.ui.wizard = w;
   ctx.openLayer('new-instance', {});
   loadWizardVersions(ctx);
@@ -114,6 +115,15 @@ function wizardBody(ctx) {
           <input class="input" id="wz-cat" type="text" list="wz-cat-list" maxlength="24" data-focus="wz-cat" data-input="wizard.category" value="${U.esc(w.category)}" placeholder="${U.esc(t('wizard.categoryPlaceholder'))}"><datalist id="wz-cat-list">${cats.map((c) => `<option value="${U.esc(c)}"></option>`).join('')}</datalist></div>
         <div class="field"><span class="label">${U.esc(t('wizard.favorite'))}</span><div class="row" style="height:38px"><label class="check"><input type="checkbox" data-change="wizard.favorite" ${w.favorite ? 'checked' : ''}><span>${U.esc(t('wizard.favoriteHint'))}</span></label></div></div>
       </div>
+      <div class="field mt-16">
+        <span class="label">${U.icon('folder')} ${U.esc(t('wizard.gameDir'))}</span>
+        <label class="check"><input type="checkbox" data-change="wizard.customDirEnabled" ${w.customDirEnabled ? 'checked' : ''}><span>${U.esc(t('wizard.customDirEnable'))}</span></label>
+        ${w.customDirEnabled ? `<div class="row gap-8 mt-12 wrap"><input class="input mono grow" id="wz-parent-dir" type="text" data-focus="wz-parent-dir" data-input="wizard.parentDir" value="${U.esc(w.parentDir || '')}" placeholder="${U.esc(t('wizard.parentDirPlaceholder'))}" spellcheck="false" autocomplete="off"><button type="button" class="btn" data-action="wizard.chooseParentDir">${U.icon('folder')}${U.esc(t('common.browse'))}</button></div>
+          <div class="hint mt-8">${U.esc(t('wizard.customDirHint'))}</div>
+          <div class="path-box mt-8"><span class="grow" data-wizard-dir-preview>${U.esc(w.parentDir ? (w.parentDir.replace(/[\\/]+$/, '') + '\\.minecraft') : t('wizard.parentDirNotChosen'))}</span></div>
+          <div class="info-box mt-8">${U.icon('shield')}<div>${U.esc(t('wizard.savesIndependent'))}</div></div>`
+          : `<div class="hint mt-8">${U.esc(t('wizard.defaultDirHint'))}</div>`}
+      </div>
     </div>`;
   }
   if (w.step === 1) {
@@ -169,6 +179,7 @@ function wizardBody(ctx) {
       <div class="summary-row"><span class="sr-k">${U.icon('edit')}${U.esc(t('wizard.summary.name'))}</span><span class="sr-v">${U.esc(w.icon || '📦')} ${U.esc(w.name.trim())}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('layers')}${U.esc(t('wizard.summary.version'))}</span><span class="sr-v">${U.esc(w.selectedVersion)} ${U.versionTypeBadge(w.selectedVersionType)}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('puzzle')}${U.esc(t('wizard.summary.loader'))}</span><span class="sr-v">${U.esc(loaderText)}</span></div>
+      <div class="summary-row"><span class="sr-k">${U.icon('folder')}${U.esc(t('wizard.summary.gameDir'))}</span><span class="sr-v">${U.esc(w.customDirEnabled ? (w.parentDir.trim().replace(/[\\/]+$/, '') + '\\.minecraft') : t('wizard.summary.defaultGameDir'))}${w.customDirEnabled ? ' · ' + U.esc(t('wizard.savesIsolatedBadge')) : ''}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('tag')}${U.esc(t('wizard.summary.category'))}</span><span class="sr-v">${U.esc(w.category.trim() || '—')}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('star')}${U.esc(t('wizard.summary.favorite'))}</span><span class="sr-v">${U.esc(w.favorite ? t('common.yes') : t('common.no'))}</span></div>
     </div>
@@ -550,7 +561,7 @@ const PAGE = {
   },
 
   actions: {
-    'instance.newWizard': (ctx, el) => { openWizard(ctx, { versionId: el?.dataset?.versionId || '', versionType: el?.dataset?.versionType || '' }); },
+    'instance.newWizard': (ctx, el) => { openWizard(ctx, { versionId: el?.dataset?.versionId || '', versionType: el?.dataset?.versionType || '', customDirEnabled: el?.dataset?.customDir === '1' }); },
     'inst.refresh': async (ctx) => { try { const list = await api.call('instances.list', {}); if (Array.isArray(list)) state.boot.instances = list.map(normalizeInstance); ensureActive(); ctx.rerender(); ctx.toast('success', t('toast.refreshed')); } catch (err) { ctx.toast('error', err.message); } },
     'inst.open': (ctx, el) => { openInstanceDetail(ctx, el.dataset.id, 'overview'); },
     'inst.tab': (ctx, el) => { const d = state.layer?.data; if (!d) return; d.tab = el.dataset.tab || 'overview'; ctx.renderLayer(); const body = document.querySelector('#layer-root .layer-body'); if (body) body.scrollTop = 0; },
@@ -681,6 +692,13 @@ const PAGE = {
     'wizard.pickVersion': (ctx, el) => { const w = ui('wizard'); w.selectedVersion = el.dataset.id || ''; w.selectedVersionType = el.dataset.type || 'release'; w.loaderVersions = null; w.loaderVersion = ''; w.error = ''; ctx.renderLayer(); },
     'wizard.versionsType': (ctx, el) => { const w = ui('wizard'); w.versionsTypeFilter = el.dataset.value || 'release'; loadWizardVersions(ctx); },
     'wizard.retryVersions': (ctx) => loadWizardVersions(ctx),
+    'wizard.chooseParentDir': async (ctx) => {
+      const w = ui('wizard');
+      try {
+        const res = await api.call('app.chooseFolder', { title: t('wizard.chooseParentTitle') });
+        if (res && !res.cancelled && res.path) { w.parentDir = res.path; w.error = ''; ctx.renderLayer(); }
+      } catch (err) { ctx.toast('error', err?.message || String(err)); }
+    },
     'wizard.pickLoader': (ctx, el) => {
       const w = ui('wizard'); const type = el.dataset.type || 'vanilla';
       if (w.loaderType === type && (type === 'vanilla' || w.loaderVersions || w.loaderLoading)) return;
@@ -693,6 +711,7 @@ const PAGE = {
       const w = ui('wizard'); w.error = '';
       if (w.step === 0) {
         if (!w.name.trim()) { w.error = t('wizard.nameRequired'); ctx.renderLayer(); document.getElementById('wz-name')?.focus(); return; }
+        if (w.customDirEnabled && !w.parentDir.trim()) { w.error = t('wizard.parentDirRequired'); ctx.renderLayer(); document.getElementById('wz-parent-dir')?.focus(); return; }
         w.step = 1; ctx.renderLayer();
         if (!w.versions && !w.versionsLoading) loadWizardVersions(ctx);
       } else if (w.step === 1) {
@@ -712,7 +731,11 @@ const PAGE = {
       w.creating = true; w.error = ''; ctx.renderLayer();
       const loader = w.loaderType === 'vanilla' ? { type: 'vanilla', version: '' } : { type: w.loaderType, version: w.loaderVersion };
       try {
-        const res = await api.call('instances.create', { name: w.name.trim(), versionId: w.selectedVersion, versionType: w.selectedVersionType || 'release', loader, icon: w.icon || '📦', category: (w.category || '').trim(), favorite: !!w.favorite });
+        const payload = { name: w.name.trim(), versionId: w.selectedVersion, versionType: w.selectedVersionType || 'release', loader, icon: w.icon || '📦', category: (w.category || '').trim(), favorite: !!w.favorite };
+        if (w.customDirEnabled && !w.parentDir.trim()) { w.creating = false; w.error = t('wizard.parentDirRequired'); w.step = 0; ctx.renderLayer(); return; }
+        const res = w.customDirEnabled
+          ? await api.call('instances.createCustom', { ...payload, parentDir: w.parentDir.trim() })
+          : await api.call('instances.create', payload);
         if (res?.instance) upsertInstance(res.instance);
         ctx.renderShell(); if (state.route !== 'settings' && state.route !== 'appearance') ctx.renderMain();
         ctx.openLayer('create-progress', { taskId: res?.taskId || '', instanceId: res?.instance?.id || '', name: w.name.trim() });
@@ -725,6 +748,11 @@ const PAGE = {
     'inst.search': (ctx, el) => { const s = ui('instances', { query: '', filter: 'all', sort: 'recent' }); s.query = el.value; ctx.renderMain(); },
     'wizard.name': (ctx, el) => { ui('wizard').name = el.value; },
     'wizard.category': (ctx, el) => { ui('wizard').category = el.value; },
+    'wizard.parentDir': (ctx, el) => {
+      const w = ui('wizard'); w.parentDir = el.value;
+      const preview = document.querySelector('[data-wizard-dir-preview]');
+      if (preview) preview.textContent = el.value.trim() ? (el.value.trim().replace(/[\\/]+$/, '') + '\\.minecraft') : t('wizard.parentDirNotChosen');
+    },
     'wizard.versionQuery': (ctx, el) => {
       const w = ui('wizard'); w.versionQuery = el.value;
       clearTimeout(wizardSearchTimer);
@@ -734,6 +762,7 @@ const PAGE = {
 
   changes: {
     'wizard.favorite': (ctx, el) => { ui('wizard').favorite = !!el.checked; },
+    'wizard.customDirEnabled': (ctx, el) => { const w = ui('wizard'); w.customDirEnabled = !!el.checked; w.error = ''; ctx.renderLayer(); },
     'wizard.loaderVersion': (ctx, el) => { ui('wizard').loaderVersion = el.value || ''; },
     'inst.sort': (ctx, el) => { const s = ui('instances', { query: '', filter: 'all', sort: 'recent' }); s.sort = el.value || 'recent'; ctx.renderMain(); },
     'inst.compType': (ctx, el) => { const d = state.layer?.data; if (!d) return; d.compType = el.value || ''; loadCompVersions(ctx); },

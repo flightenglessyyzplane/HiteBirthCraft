@@ -27,7 +27,8 @@ public:
     fs::path MusicDir() const { return dataDir_ / L"music"; }
     fs::path UploadsDir() const { return dataDir_ / L"uploads"; }
     fs::path InstanceDir(const std::string& id) const { return InstancesDir() / Wide(id); }
-    fs::path GameDir(const std::string& id) const { return InstanceDir(id) / L".minecraft"; }
+    // Resolves a custom .minecraft directory when the instance uses gameDirMode=custom.
+    fs::path GameDir(const std::string& id) const;
     fs::path InstanceFile(const std::string& id) const { return InstanceDir(id) / L"instance.json"; }
     fs::path AuthlibInjectorPath() const { return dataDir_ / L"authlib-injector.jar"; }
 
@@ -39,7 +40,8 @@ public:
     Json GetInstance(const std::string& id);
     bool HasInstance(const std::string& id);
     Json CreateInstance(const std::string& name, const std::string& versionId, const std::string& versionType,
-                        const Json& loader, const std::string& icon, const std::string& category, bool favorite);
+                        const Json& loader, const std::string& icon, const std::string& category, bool favorite,
+                        const std::string& customGameDir = "");
     Json SaveInstance(Json instance);
     void DeleteInstance(const std::string& id, bool deleteFiles);
     std::string ActiveInstanceId();

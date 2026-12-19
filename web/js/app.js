@@ -910,6 +910,20 @@ function handleEvent(ev, data) {
         break;
       }
       case 'toast': if (data?.message) toast(data.level || 'info', data.message); break;
+      case 'java.installed': {
+        const j = data?.java;
+        if (!j?.path) break;
+        const next = (state.boot.javas || []).filter((x) => x.path !== j.path);
+        next.push(j);
+        state.boot.javas = next;
+        if (data.instanceId) {
+          const inst = (state.boot.instances || []).find((x) => x.id === data.instanceId);
+          if (inst) inst.javaPath = j.path;
+        }
+        renderShell();
+        if (!['settings', 'appearance'].includes(state.route)) renderMain();
+        break;
+      }
       case 'smtc.button': handleSmtcButton(data?.button); break;
       case 'smtc.state': state.smtc = { ok: !!data?.ok, enabled: !!data?.enabled }; if (state.route === 'appearance') renderMain(); break;
       default: break;
@@ -1187,7 +1201,7 @@ function init() {
   bindAudio();
   bindGlobalListeners();
   for (const mod of pageModules) { if (typeof mod.init === 'function') { try { mod.init(ctx); } catch (err) { console.error('[init]', err); } } }
-  ['task.updated', 'instances.changed', 'game.started', 'game.log', 'game.exit', 'auth.status', 'auth.complete', 'versions.updated', 'toast', 'smtc.button', 'smtc.state']
+  ['task.updated', 'instances.changed', 'game.started', 'game.log', 'game.exit', 'auth.status', 'auth.complete', 'versions.updated', 'java.installed', 'toast', 'smtc.button', 'smtc.state']
     .forEach((ev) => api.on(ev, (data) => handleEvent(ev, data)));
   setInterval(() => { if (state.ready && state.settings.smtcEnabled !== false) pushSmtc(true); }, 4000);
   boot();

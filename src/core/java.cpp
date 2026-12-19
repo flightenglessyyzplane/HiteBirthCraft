@@ -294,7 +294,7 @@ std::string JavaDetector::WindowModeExecutable(const std::string& javaExePath, b
 }
 
 fs::path JavaDetector::ResolveExecutable(const fs::path& configuredOrEmpty, bool preferJavaw,
-                                         const std::string& /*dataDir*/, JavaInfo* resolvedInfo) {
+                                         const std::string& dataDir, JavaInfo* resolvedInfo) {
     std::optional<JavaInfo> info;
     if (!configuredOrEmpty.empty()) {
         info = Probe(configuredOrEmpty);
@@ -303,7 +303,21 @@ fs::path JavaDetector::ResolveExecutable(const fs::path& configuredOrEmpty, bool
                                                  "。请在设置中选择一个有效的 java.exe。");
         }
     } else {
-        auto detected = Detect();
+        std::vector<std::string> hints;
+        if (!dataDir.empty()) {
+            std::error_code ec;
+            auto managedRoot = U8Path(dataDir) / L"java";
+            if (fs::exists(managedRoot, ec)) {
+                for (auto it = fs::directory_iterator(managedRoot, fs::directory_options::skip_permission_denied, ec);
+                     !ec && it != fs::directory_iterator(); it.increment(ec)) {
+                    if (!it->is_directory(ec)) continue;
+                    auto name = ToLower(PathUtf8(it->path().filename()));
+                    if (name == "cache") continue;
+                    hints.push_back(PathUtf8(it->path()));
+                }
+            }
+        }
+        auto detected = Detect(hints);
         if (detected.empty()) {
             throw AppError("JAVA_NOT_FOUND",
                            "未检测到 Java 运行时。请安装 Java 21（或适合所选 Minecraft 版本的 Java），然后在设置中指定 java.exe。");
