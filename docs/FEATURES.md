@@ -1,0 +1,53 @@
+# 需求 → 实现核对表
+
+图例：**实测** = 已有自动测试或真实端到端运行证据；**已实现** = 代码与 UI 流程完成，但受第三方账号 / Key / 环境限制未端到端实测。
+
+| 需求 | 主要实现位置 | 状态 / 证据 |
+|---|---|---|
+| C++ 开发、Windows 版、WebView UI | `src/main.cpp`、`src/app*.cpp`、`web/`、`src/platform/smtc.cpp` | **实测**：MinGW GCC 16.2 Release 构建；WebView2 159；10 页面真实 UI 冒烟无异常 |
+| 精美背景、磨砂玻璃、流畅动画、统一视觉 | `web/assets/backgrounds/*.svg`、`web/css/*.css`、`web/js/ui.js` | **实测**：真实截图；7 张原创 SVG + 玻璃变量 + 动效/减少动画；无横向溢出 |
+| 1.x 至最新正式版 / 快照一键安装 | `Versions::GetManifest`、`InstallInstanceTask`、`DownloadVersionFiles` | **实测**：清单种子 / 在线刷新 936 个版本（抓取时最新 26.4.1）；1.21.1 实际安装 3,962 文件并启动 |
+| 实例隔离、收藏、智能分类 | `Store::CreateInstance/GameDir`、`instances.update`、UI 实例页 | **实测**：每实例独立 `.minecraft`；收藏 / 分类 / 标签 / 搜索过滤；自测实例创建 |
+| Forge、Fabric、NeoForge、Quilt、Cleanroom、LabyMod | `Versions::GetLoaders`、`InstallLoader`、`InstallStagedLoader` | Fabric **实测安装 + 启动 + 模组加载**；版本目录五类均实际在线获取成功（Forge 71 / NeoForge 80 / Quilt 100 / Cleanroom 30 / LabyMod 1）；其余加载器安装器流程 **已实现未完整实测** |
+| 组件级增删、修改、更新 | `instances.components/installComponent/removeComponent`、实例抽屉「组件」Tab | **实测**：移除 / 重装 Fabric 状态切换；后端任务完成并刷新显示 ready |
+| 内置国内高速镜像 | `Versions::MirrorUrls`（BMCLAPI 资产 / Maven / meta / Fabric meta） | **实测**：清单、1.21.1 资源、库、Fabric profile 下载；镜像失败自动回退官方 |
+| 多线程下载、断点续传 | `Versions::DownloadPool`、`Http::DownloadFile` | **实测**：自测 Range 206 `.part` 续传；1.21.1 断点恢复并在 24 线程下完成 |
+| Modrinth 中文搜索、CurseForge 中文搜索 | `Resources::Search`、`ExpandQuery`、UI 资源页 | Modrinth **实测**（「钠」→ sodium，115 条，首项 Sodium）；CurseForge **v1.1.0 实测**：经 PCL CE 同款 MCIMirror 免 Key 搜索 `jei` 返回 600 条，首项 Just Enough Items |
+| 兼容性检测 | `Resources::CompatibilityReasons`、`Plan`、UI 详情 / 计划 | **实测**：Sodium 仅选择 1.21.1 Fabric 兼容版本；不兼容给出缺失 / 版本原因 |
+| 必需依赖自动安装、可选依赖选择 | `Resources::Plan` BFS 解析、`InstallTask`、计划弹窗复选 | **实测**：Sodium 计划 / 安装；可选依赖由 UI 复选；核心依赖解析自测 |
+| 资源收藏 | `Store::ToggleFavorite`、`resources.toggleFavorite` | **实测**：自测收藏持久化；UI 心形按钮 |
+| 剪贴板链接识别 | `app_api` clipboard + `Resources::ResolveUrl`、UI「从链接打开」 | **已实现**：解析 Modrinth / CurseForge 项目页；CurseForge 通过免 Key 镜像解析（v1.1.0 的 `resources.search` 与 `details` 已实测，具体网页 URL 解析未单独实测） |
+| 资源包、光影包下载与分类管理 | `SelectRelativePath`、`InstallTask`、资源页四类型 | **已实现**：按类型写入 resourcepacks / shaderpacks，记录来源；安装自测以模组为主 |
+| 并行启用 / 禁用、排序、锁定更新 | `Mods::Bulk`、`Reorder`、`modLocks` | **实测**：自测批量启禁 / 锁定 / 真重命名 `001_`；真实 Sodium UI 展示锁定 |
+| 模组关系页、Jar-in-Jar 解析 | `Mods::Relations`、`ParseJarBytes` 递归、UI 关系视图 | **实测**：Sodium 1 模组、6 内嵌、8 满足、0 缺失；自测 Fabric JIJ + Forge TOML + 缺失 / 禁用问题 |
+| ZIP 拖拽导入、整合包导出、MultiMC | `Modpacks::ImportTask`、`Export`、`uploads.*`、UI 拖放区 | **实测**：真实 mrpack 导出 → 分块上传 → 导入新实例（6 秒）；自测 MultiMC / HBC / mrpack 导出与格式识别 |
+| 微软正版登录 | `Accounts::MsStart/PollMicrosoftCode/PollMicrosoft/CompleteMicrosoft` | **v1.1.0 实测**：PCL CE 同款公共 Client ID 的 OAuth 授权码 + PKCE 系统浏览器 URL、回环监听、错误 state 拒绝、内置 ID 换取真实设备码；默认免填写 Client ID。未完成真实账号最终交互授权 |
+| 离线模式 | `Accounts::AddOffline`、离线 UUID | **实测**：自测 + 真实 UI 添加 `Artisan_77` 并 toast / 主账户切换 |
+| Yggdrasil Connect、多档案 | `Accounts::YggConnectStart/PollYggConnect`、`yggSelect` | **v1.1.0 实测**：不传 Client ID，使用 PCL CE 同款内置 LittleSkin 公共客户端 1514 成功获取真实设备码与授权链接；其它服务器自动用 `shared_client_id`，高级选项支持自定义；未完成真实用户最终授权 |
+| 实例级验证方式切换与锁定 | `instances.update` 的 `authProfileId` / `authLocked`、`BuildLaunchSpec` 账户选择 | **已实现**：UI 账户页表单 / 锁定开关；启动器按实例优先选账户 |
+| 便捷好友联机 | `Friends::Scan/CreateRoom/JoinRoom/Ping`、UI 好友页 | **实测**：房间码往返自测；真实 UI 页面正常；UDP 扫描依赖同局域网有开放房间 |
+| 独立最小 / 最大内存、Java 版本、java/javaw | `Settings.memory*/javaPath/javaWindow`、实例字段、`BuildLaunchSpec` | **实测**：1.21.1 Fabric 用自动识别的 Temurin 21 `javaw.exe` 启动；自测参数构造辅助；实例设置 UI 可保存 |
+| 全局与实例 JVM / 游戏参数、替换标记 | `BuildLaunchSpec`、参数规则合并、实例表单 | **已实现**：代码完整；未专门用自定义参数做启动端到端测试 |
+| 自定义背景、色调、布局、背景音乐、深色模式 | `web/pages/appearance.js`、`settings.update/choose*` | **实测**：真实外观页截图 / 调色板 / 背景列表；真实 WebView2 中内置 BGM 可播放（readyState=4、时长 48 秒、播放进度前进）；自测设置持久化 |
+| 多语言切换 | `web/js/i18n/*.js`、`i18n.js` | **已实现**：zh-CN / en-US 全量；zh-TW / ja-JP 部分（README 已说明） |
+| Windows SMTC / Lyricify Lite | `src/platform/smtc.cpp`、`web/js/app.js` `media.smtcUpdate` | **实测**：原生 SMTC 初始化成功，`media.smtcUpdate` 返回 `enabled:true`；Lyricify Lite 未安装实测 |
+| 崩溃日志自动分析，中文提示冲突 / 内存 / Java | `Diagnostics::AnalyzeText`、`AnalyzeSingleInstance`、`game.exit` 自动分析 | **实测**：自测 OOM / Java / Mixin；真实游戏日志不再误报；诊断页展示中文报告 / 证据 / 建议 |
+| 内嵌模组崩溃信息导出 | `Diagnostics::ExportReport`（体检 + 模组 / Jar-in-Jar 表 + 日志尾部） | **实测**：自测报告包含「内存不足」「内嵌依赖」并统计 embedded 数量 |
+| 自动修复缺失的 OptiFine、Forge 等关键文件 | `Versions::CheckFiles/RepairTask`、`diagnostics.repair` / `instances.repair` | **实测**：健康检查显示全部库 / 资源 / 客户端通过；OptiFine / Forge 专项条目逻辑在 `CheckFiles`，自测健康检查通过；未专门破坏文件后实跑 OptiFine 实例修复 |
+
+## 未验证 / 边界说明
+
+详见 `README.md` 的「已知限制」。核心原则：不把仅通过接口目录或代码审查的项目标注为「实机登录成功」；对需要用户最终确认授权的账户、其它加载器完整安装等场景，均在文档中明确标注。
+
+## v1.1.0 增补（零配置、单文件与图标）
+
+| 需求 | 实现 | 验证 |
+|---|---|---|
+| Microsoft 无需 Client ID | `Accounts::MsStart({mode:"oauth"})`：系统浏览器 + 授权码 + PKCE S256 + `localhost` 临时端口回环 + 随机 `state`；内置 PCL CE 公共 Client ID；设备码备用 | **实测**：真实微软授权 URL 参数齐全、回环错误 state 被拒、设备码端点返回真实 user_code；未完成账户持有人最终授权 |
+| Yggdrasil Connect 无需 Client ID | `Accounts::BuiltInYggClientId`：LittleSkin → `1514`；否则 `shared_client_id`；保留可选手动覆盖 | **实测**：`accounts.yggConnectStart` 不传 clientId 返回 LittleSkin 设备码 / 授权链接 |
+| CurseForge 无需 API Key | `Resources::CurseForgeRequest` 默认走 `mod.mcimirror.top/curseforge`；下载 URL 重写到镜像并保留 forgecdn 回退；`CfMirrorDownloadUrl` | **实测**：无 Key 搜索 / 详情 / 计划 / 安装 3 个模组成功（9.1 秒），`mods.list` 显示全部启用；兼容性按 1.21.1 + Fabric 正确选择 |
+| 本土化 UI | 设置页移除 Client ID / API Key 输入框，新增零配置卡片；Microsoft 向导弹窗区分浏览器 / 设备码；Yggdrasil Connect 预填 LittleSkin 地址与说明；四语言更新 | **实测**：真实 WebView2 中设置页输入框数量为 0；Microsoft / Yggdrasil 向导文案、占位符与按钮正确；无 JS 语法错误 |
+| 精美 EXE 图标 | `resources/app-icon.svg` 原创极光水晶 H；`resources/app.ico` 7 种尺寸；RC 中 ICON 资源，窗口类、托盘图标均加载 | **已构建**：图标编译进 EXE、窗口 / 托盘加载代码完成；尺寸与透明通道检查（16–256） |
+| 单文件 EXE | `scripts/embed-assets.mjs` 生成 RCDATA；`App::PrepareEmbeddedRuntime` 释放到数据目录；`FindWebDir` / loader 优先使用；构建脚本发布目录只含 EXE | **实测**：仅复制单个 EXE 到空目录、全新数据目录启动成功；释放 36 文件 / 3.43 MB；真实 UI 与免 Key 搜索正常 |
+| 开源与发布 | README、CHANGELOG、MIT LICENSE、CONTRIBUTING、SECURITY、CODE_OF_CONDUCT、Issue / PR 模板、GitHub Actions CI / Release | 已写入仓库；GitHub 发布结果见 Releases |
+

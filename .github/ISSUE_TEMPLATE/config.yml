@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 阅读文档 / Read the docs
+    url: https://github.com/flightenglessyyzplane/HiteBirthCraft#readme
+    about: 先查看 README、已知限制与构建说明，很多问题已有解答。
+  - name: 安全漏洞（请勿公开敏感信息）/ Security issue
+    url: https://github.com/flightenglessyyzplane/HiteBirthCraft/security/advisories/new
+    about: 请私下报告漏洞、令牌泄露或账户安全问题。

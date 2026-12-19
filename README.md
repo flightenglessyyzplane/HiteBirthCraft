@@ -1,0 +1,198 @@
+<div align="center">
+
+<img src="docs/screenshots/logo.png" width="112" alt="Hite Birth Craft logo">
+
+# Hite Birth Craft Launcher
+
+**C++20 原生核心 × Microsoft Edge WebView2 的 Windows Minecraft Java 启动器**
+
+磨砂玻璃极光界面 · 真实文件与下载联动 · 零配置登录 · 单文件可执行程序
+
+[![Build](https://github.com/flightenglessyyzplane/HiteBirthCraft/actions/workflows/build.yml/badge.svg)](https://github.com/flightenglessyyzplane/HiteBirthCraft/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/flightenglessyyzplane/HiteBirthCraft?display_name=tag&sort=semver)](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-7de2d1.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-4c8dff.svg)](#下载)
+
+[下载最新版](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases/latest) ·
+[更新日志](CHANGELOG.md) ·
+[参与贡献](CONTRIBUTING.md) ·
+[安全策略](SECURITY.md) ·
+[文档](docs/)
+
+</div>
+
+![首页](docs/screenshots/home.png)
+
+> 截图来自真实 WebView2 宿主与真实 C++ 后端。Minecraft 1.21.1 + Fabric 0.20.1 已实际安装并启动，Sodium 0.8.15 已通过资源库实际安装；界面中没有静态假数据。
+
+## 下载
+
+- **单文件版本**：从 [Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases/latest) 下载 `HiteBirthCraft.exe`。它只有一个 EXE，不需要把 `web/`、`resources/` 或 `WebView2Loader.dll` 放在旁边；内置资源会在首次启动时释放到数据目录的版本化缓存中。
+- 系统要求：Windows 10 1809+ / Windows 11 x64，以及 **Microsoft Edge WebView2 Runtime**（Windows 11 通常自带）。启动游戏需要你自己安装的 64 位 Java（推荐 Eclipse Temurin 21；旧版本按需选择 Java 8 / 17）。
+- 默认数据目录：`%APPDATA%\HiteBirthCraft`。使用便携目录：`HiteBirthCraft.exe --data-dir "D:\HBCData"`。
+- 调试：`HiteBirthCraft.exe --debug` 在 `127.0.0.1:9333` 开放 WebView2 远程调试端口，普通运行不会开放。
+
+Windows 可能会对首次下载的未签名 EXE 显示 SmartScreen 提示；可在核对文件与 SHA-256 后选择「更多信息 → 仍要运行」。本项目不收集遥测数据，账户令牌仅以 Windows DPAPI 加密后保存在本机。
+
+## 零配置登录与资源通道（PCL CE 同款方案）
+
+v1.1.0 起，微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用户申请或粘贴 **Client ID / API Key**。设置在「设置 → 下载与镜像」的「零配置登录与资源通道」卡片中展示状态。
+
+| 功能 | 方案 | 用户需要填写 |
+|---|---|---|
+| Microsoft 正版登录 | **OAuth 2.0 授权码 + PKCE（S256）**：在系统浏览器打开微软官方登录页，回环地址 `http://localhost:<随机端口>/` 接收授权码，校验 `state`，再兑换 Xbox Live / XSTS / Minecraft Services。采用与 PCL CE 相同的公共 OAuth 客户端 ID（内置于程序）；也保留设备码流程作为备用。 | **无** |
+| Yggdrasil Connect | LittleSkin 内置与 PCL CE 相同的公共客户端 **Client ID 1514**；其它支持 OIDC 的服务器自动使用元数据公布的 `shared_client_id`。仍保留「高级：自定义 Client ID」供未覆盖的服务器使用。 | **无（LittleSkin）** |
+| CurseForge 搜索 / 下载 / 依赖解析 | 使用 PCL CE 2.15+ 同款的 **MCIMirror** 免 Key 接口：`https://mod.mcimirror.top/curseforge`。文件下载优先走 `https://mod.mcimirror.top` 镜像，失败时回退到原始 `forgecdn.net` 链接。 | **无** |
+
+说明与边界：
+
+- 微软公共 Client ID 是一个公开的 OAuth 应用标识（`c14b0370-8d75-42f8-b329-5b60d39e319f`，来自 PCL CE 公开发布版本的内置配置），**不是密钥**；它可被环境变量 `HBC_MS_CLIENT_ID` 或旧版设置覆盖。Yggdrasil Connect 的 LittleSkin 公共 ID 来自 [PCL CE 公开源码](https://github.com/PCL-Community/PCL-CE)。
+- 授权码回调只在 `127.0.0.1` 的临时端口监听，携带随机 `state`、随机 PKCE verifier 与 S256 challenge；不匹配的回调会被拒绝（已实测）。启动器不会接触或保存你的微软密码。
+- CurseForge 的接口与镜像由第三方提供，可能限速或暂时不可用；作者关闭「允许第三方分发」的文件没有合法免 Key 下载地址，启动器会跳过提示，不会绕过授权。
+- 传统 Yggdrasil 与自定义 Yggdrasil Connect 服务器仍可能需要服务器地址、账号 / 密码或该服务器注册的 Client ID；LittleSkin 的 Yggdrasil Connect 可直接留空 Client ID。
+- 本项目与 PCL CE / MCIMirror / LittleSkin / Mojang / Microsoft / CurseForge / Modrinth 没有隶属或背书关系；PCL CE 方案仅作为协议与公共配置兼容参考。
+
+## 功能总览
+
+### 版本与实例
+
+- 动态读取 Mojang 清单（内置种子 + 在线刷新），正式版 / 快照 / 旧版本筛选与搜索。
+- **BMCLAPI 国内镜像优先**、官方源回退；多线程下载客户端、全部所需库、Natives、资源对象，SHA-1 校验与 `.part` 断点续传。
+- 每个实例有隔离的 `.minecraft` 目录（mods / config / saves / resourcepacks / shaderpacks）；支持名称、图标、分类、标签、收藏、更新锁、复制、删除、打开目录与完整性修复。
+- 组件管理：原版、Fabric、Forge、NeoForge、Quilt、Cleanroom、LabyMod 4，支持添加 / 替换 / 升级 / 移除。
+
+### 资源、Mod 与整合包
+
+- **Modrinth + CurseForge** 双来源，覆盖模组、整合包、资源包、光影；中文关键词扩展（「钠 → sodium」「机械动力 → create」等）。
+- 按实例游戏版本与加载器进行兼容性检查；安装计划展示必装依赖、可选依赖、不兼容原因；自动安装必需依赖并记录来源。
+- 启动前不写死任何资源列表；收藏、链接 / 剪贴板识别、分块下载、SHA-1 / SHA-512 校验。
+- JAR 元数据（Fabric / Quilt / Forge / NeoForge / 旧版 `mcmod.info`）与递归 Jar-in-Jar 扫描；批量启禁、锁定、删除、拖拽前缀排序。
+- 关系图：缺失依赖、禁用依赖、版本不匹配、不兼容、重复模组与内嵌依赖；Modrinth 哈希更新检查按游戏版本 / 加载器过滤，锁定项跳过。
+- 导入 `.jar`、ZIP、`.mrpack`、CurseForge 清单 ZIP、MultiMC ZIP；导出 MultiMC / Prism、Modrinth `.mrpack`、HBC 原生包。隐私 / 临时文件不打包。
+
+### 账户与联机
+
+- 离线账户（3–16 位字母数字下划线，同名离线 UUID）；多账户与主账户切换。
+- **Microsoft 登录**：PCL CE 同款浏览器授权码 + PKCE，自动用 refresh token 续期；备用设备码流程；Xbox Live → XSTS → Minecraft Services → 正版档案。
+- **Yggdrasil Connect**：authlib-injector API 元数据 → OIDC 发现 → 设备授权 → `selectedProfile`。LittleSkin 免 Client ID，启动时通过 BMCLAPI 获取 `authlib-injector.jar` 并注入；传统 Yggdrasil 账号密码 / 多角色仍可用。
+- 令牌经 Windows DPAPI 加密保存，前端 API 不返回明文令牌。
+- 实例级验证方式 / 账户锁定；局域网 UDP 4445 扫描、房间码 `HBC1-…`、好友地址、TCP 延迟 / 在线检测与一键快速加入。
+
+### 启动、界面与诊断
+
+- 全局 / 实例级最小与最大堆内存、Java 路径、`java` / `javaw`、JVM / 游戏参数、自定义替换标记；自动匹配 Java 主版本。
+- 完整版本继承链、参数规则、classpath、Natives、模块参数、认证占位符与 Forge 变量；长 classpath 自动使用 `@argfile`；实时捕获游戏日志并独立进程运行。
+- 7 张原创本地 SVG 背景 + 自定义背景；模糊 / 暗化 / 玻璃不透明度 / 密度 / 主题 / 强调色 / 三种布局；内置 48 秒原创 BGM 与本地音乐队列。
+- **Windows SMTC** 媒体控制与按钮事件（已实测控制器创建成功）；关闭到系统托盘，左键恢复、右键退出。
+- 四种界面语言：完整 `zh-CN` / `en-US`，核心界面 `zh-TW` / `ja-JP`；v1.1.0 的零配置说明、登录向导和错误提示均已同步本地化。
+- 实例体检、崩溃日志中文规则分析、证据与解决建议、去重历史、一键修复、日志查看与 Markdown 诊断报告（含 Jar-in-Jar 清单）。
+
+| 资源库 | 模组关系 |
+|---|---|
+| ![资源库](docs/screenshots/resources.png) | ![模组关系](docs/screenshots/mod-relations.png) |
+| 个性化 | 实例详情 |
+| ![个性化](docs/screenshots/appearance.png) | ![实例详情](docs/screenshots/instance-drawer.png) |
+| 账户 | 好友联机 |
+| ![账户](docs/screenshots/accounts.png) | ![好友联机](docs/screenshots/friends.png) |
+
+## 快速开始
+
+1. 下载并运行 `HiteBirthCraft.exe`，等待首次运行释放内嵌 UI 资源（约 3.4 MB，仅一次）。
+2. 在「实例 → 新建实例」选择 Minecraft 版本与加载器，等待任务中心完成安装。
+3. 在「账户」添加离线 / Microsoft / Yggdrasil 账户；Microsoft 会打开系统浏览器，授权后自动加入账户。
+4. 回到首页点击启动；资源库可搜索并安装 Mod、资源包、光影与整合包。
+
+资源搜索默认 Modrinth；切换到 CurseForge 不需要任何额外配置。设置页已移除 Client ID / API Key 输入框，仅保留高级覆盖能力（环境变量或旧配置）。
+
+## 从源码构建
+
+### 依赖
+
+- Windows 10/11 x64
+- MSYS2 MinGW-w64：`g++`（已用 GCC 16.2 验证）、`cmake ≥ 3.24`、`ninja`
+- 仓库已包含 nlohmann/json、miniz 3.1.1、WebView2 SDK 头文件和 x64 `WebView2Loader.dll`
+- 前端为原生 HTML / CSS / ES Modules，无 npm 依赖；仅当修改 `web/`、图标或种子清单后需要 **Node.js 18+** 重新生成 `resources/embedded/embedded_assets.rc`（CMake 构建本身只编译生成物）。PowerShell 7 或 Windows PowerShell 5.1 可运行构建脚本。
+
+```powershell
+# 安装工具链（在 MSYS2 MinGW64 中）
+pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+
+# 一键构建 + 自测 + 打包（默认在 dist/ 生成单文件发布目录与 zip）
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
+```
+
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.0-win64.zip`。
+
+手动构建：
+
+```powershell
+node scripts\embed-assets.mjs
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_C_COMPILER="C:/msys64/mingw64/bin/gcc.exe" `
+  -DCMAKE_CXX_COMPILER="C:/msys64/mingw64/bin/g++.exe"
+cmake --build build --target HiteBirthCraft hbc_selftest -j 4
+.\build\hbc_selftest.exe
+.\build\HiteBirthCraft.exe
+```
+
+构建使用 `scripts/embed-assets.mjs` 生成的 Win32 RCDATA 资源，把 `web/`、`WebView2Loader.dll`、版本清单种子与 `resources/app.ico` 一起嵌入 EXE；运行时按内容哈希释放到 `<数据目录>/runtime/assets-<hash>/`。`build/` 目录里另外生成的 `web/` / `resources/` 只是开发调试副本，**发布目录与 GitHub Releases 不包含它们**。
+
+## 项目结构
+
+```text
+.
+├─ CMakeLists.txt
+├─ src/
+│  ├─ main.cpp / app.*           Win32 窗口、WebView2 宿主、托盘、内嵌运行时释放
+│  ├─ app_api.cpp                JSON-RPC 分发、上传、对话框
+│  ├─ platform/smtc.*            Windows SMTC（WinRT ABI）
+│  └─ core/                      store / versions / launcher / resources / mods /
+│                                modpacks / accounts / diagnostics / friends / tasks …
+├─ web/                          原生前端：index.html、css、js、assets
+├─ resources/
+│  ├─ app.ico, app-icon.svg      应用图标（16–256 多尺寸 ICO）
+│  ├─ seed/                      首次启动版本清单种子
+│  └─ embedded/                  生成的 RCDATA 清单（由 scripts/embed-assets.mjs 产出）
+├─ third_party/                  nlohmann/json、miniz、WebView2 SDK
+├─ tests/selftest.cpp            核心自测（52 项）
+├─ scripts/build.ps1             一键构建 / 测试 / 单文件发布打包
+├─ scripts/embed-assets.mjs      生成内嵌资源清单
+├─ docs/                         API 契约、架构、构建、功能核对表与截图
+├─ .github/                      CI、Issue 模板
+├─ CHANGELOG.md / CONTRIBUTING.md / SECURITY.md / CODE_OF_CONDUCT.md
+└─ dist/                         本地构建产物（已加入 .gitignore）
+```
+
+## 测试与验证（v1.1.0）
+
+- `build/hbc_selftest.exe`：**52 passed, 0 failed**；覆盖 CNG 哈希、离线 UUID、DPAPI、版本范围 / Maven / 规则、ZIP 与路径穿越、设置持久化、实例隔离、Fabric / Forge 元数据、Jar-in-Jar、依赖关系、诊断、整合包格式、房间码、HTTP Range 206 续传与任务队列。
+- **CurseForge 免 Key**（真实请求，无 API Key）：`resources.search` 搜索 `jei` 返回 600 条结果中的 Just Enough Items；`resources.details` 返回 50 个版本；针对 1.21.1 + Fabric 实例的计划选择了 JEI 19.76.1.484、MezzConfig 0.7.5、Fabric API 0.116.19+1.21.1，下载地址均为 `mod.mcimirror.top`；`resources.install` **9.1 秒完成 3 个文件**，`mods.list` 显示 3 个已启用模组。
+- **Microsoft 免 Client ID**：`accounts.msStart {mode:"oauth"}` 生成真实 `login.microsoftonline.com` 授权 URL（内置 Client ID、`response_type=code`、`code_challenge_method=S256`、43 字符 challenge、随机 `state`、`redirect_uri=http://localhost:<port>/`）；本机回环收到错误 `state` 的回调被拒绝；`mode:"device"` 使用内置 ID 从微软成功换取真实一次性设备码。
+- **LittleSkin Yggdrasil Connect 免 Client ID**：`accounts.yggConnectStart` 不传 `clientId` 成功返回 LittleSkin 的设备码授权链接（内置 1514），`accounts.msStart` 同样可直接获取微软设备码；两者均可取消。
+- **单文件 EXE**：把 `build/HiteBirthCraft.exe` 单独复制到空目录（目录内只有 EXE）启动成功，无 `web/`、`resources/`、`WebView2Loader.dll`；首次启动在数据目录释放 36 个内嵌文件（约 3.43 MB），WebView2 页面、零配置设置卡片与 CurseForge 搜索均正常。
+- **真实宿主 UI**：通过 WebView2 检查设置页显示「零配置登录与资源通道」且 `#set-cf-key`、`#set-cf-base`、`#set-ms-id` 输入框数量为 0；Microsoft 向导弹窗显示 PCL CE 内置通道说明、浏览器登录与设备码两个按钮，不再出现 Client ID 要求；Yggdrasil Connect 面板显示 LittleSkin 提示与预填服务器地址。
+- **无 API Key 安装**：`resources.install` 的 3 个 CurseForge 文件全部完成下载、哈希校验并写入实例 `mods/`；未读取或发送任何 CurseForge `x-api-key`。
+
+历史基线（v1.0.0 实测）：Minecraft 1.21.1 + Fabric 0.20.1 实际启动到标题界面；Sodium 0.8.15 经资源库安装与再次启动；mrpack 导出 → 上传 → 导入；10 个页面无 console error；内置 BGM / SMTC / 关闭到托盘。完整核对见 [docs/FEATURES.md](docs/FEATURES.md)。
+
+## 已知限制
+
+1. **真实账户授权未完成**：本次验证到了微软与 LittleSkin 的真实设备码 / 授权端点、PKCE 参数与回环校验，但没有账户持有人交互式输入凭据，因此未声称完成真实 Microsoft / LittleSkin 账户的最终签名登录。需要你的正版账户在浏览器确认授权。
+2. **CurseForge**：免 Key 通道依赖 PCL CE 同款 MCIMirror；作者禁止第三方分发的文件不能下载（界面会说明）。镜像服务可能变更或限速，届时可用高级设置覆盖 base/key（官方 API Key 仍受支持），或改用 Modrinth。
+3. **Yggdrasil Connect**：内置 LittleSkin Client ID 1514；其它服务器若既不公开 `shared_client_id` 也不在 PCL CE 内置列表，仍需在其处注册客户端并在高级选项填写；ID Token 校验了声明，但未实现完整 JOSE 签名验证。
+4. **账号 / 令牌安全**：OAuth refresh token 与访问令牌使用 DPAPI 保护；不要把配置目录分享给他人。公共 OAuth Client ID 不是秘密，但你的登录令牌是。
+5. **加载器覆盖**：Fabric 1.21.1 已完成完整安装、启动与模组加载实测；Forge / NeoForge / Quilt / Cleanroom / LabyMod 的目录与安装流程已实现并可获取版本目录，除 Fabric 外未在本次环境完成完整启动实测。
+6. **跨网络联机**：不内置中继 / 自动 UPnP 打洞；局域网可直接房间码，跨网络需公网 IP / 端口映射 / FRP。
+7. **SMTC 与歌词**：原生 SMTC 初始化与更新已实测；未安装 Lyricify Lite 验证第三方歌词读取。
+8. **语言**：`zh-CN`、`en-US` 全量；`zh-TW`、`ja-JP` 为核心界面部分本地化，新版本零配置相关说明已翻译，其余键回退英文。
+9. **旧版游戏 / 非标准加载器**：Alpha / Beta 的 `legacy` 虚拟目录映射与非常规旧 Forge 安装器命名未实机验证。
+10. 本项目与 Mojang Studios / Microsoft / CurseForge / Modrinth / PCL CE 无关联，也不包含任何 Mojang 游戏文件。使用须遵守 Minecraft EULA、各资源平台条款及当地法律。Minecraft 是 Mojang Studios 的商标。
+
+## 开源、文档与许可
+
+- 代码以 [MIT License](LICENSE) 开源；欢迎阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 提交 Issue / PR。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+- 版本变化见 [CHANGELOG.md](CHANGELOG.md)；历史截图与界面说明见 `docs/`。
+- [WebView ⇄ C++ 桥接契约](docs/API_CONTRACT.md) · [架构说明](docs/ARCHITECTURE.md) · [构建与打包](docs/BUILD.md) · [需求 → 实现核对表](docs/FEATURES.md)
+- 第三方组件：nlohmann/json（MIT）、miniz 3.1.1（MIT）、Microsoft WebView2 SDK 与 WebView2Loader.dll（见 `third_party/webview2/LICENSE.txt` 与 `licenses/WebView2-LICENSE.txt`）。发布包包含相应许可文本。
+
+如果这个启动器对你有帮助，欢迎 Star、反馈问题或提交改进。

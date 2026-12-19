@@ -1,0 +1,46 @@
+# 更新日志
+
+本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
+
+## [1.1.0] - 2026-12-19
+
+### 新增
+
+- **PCL CE 同款零配置 Microsoft 登录**：默认使用 OAuth 2.0 授权码 + PKCE（S256）与系统浏览器，通过 `127.0.0.1` 随机端口回环接收回调，校验 `state` 后自动完成 Xbox Live / XSTS / Minecraft Services 正版验证。内置公共 OAuth Client ID，不再要求用户填写 Client ID。保留设备码登录作为备用，并继续通过 refresh token 自动续期。
+- **Yggdrasil Connect 免填写 Client ID**：LittleSkin 内置与 PCL CE 相同的公共客户端 ID `1514`；其他 OIDC 服务器自动使用元数据公布的 `shared_client_id`，高级选项仍支持为未覆盖服务器手动指定。
+- **CurseForge 免 API Key**：接入 PCL CE 2.15+ 使用的 MCIMirror 免 Key 接口，搜索、项目详情、依赖解析、安装计划与文件下载开箱即用；文件下载优先走 MCIMirror，失败可回退 `forgecdn.net`。旧版可选 API Key / Base 配置仍兼容。
+- **零配置本地化 UI**：「设置 → 下载与镜像」新增零配置卡片；Microsoft 向导弹窗重新设计，区分浏览器授权与设备码两种模式；Yggdrasil Connect 面板加入 LittleSkin 提示；简体中文、English、繁體中文、日本語翻译同步更新。设置页移除 Client ID / API Key 输入框。
+- **全新应用 LOGO**：原创极光水晶 H 图标（SVG 源 + 16 / 24 / 32 / 48 / 64 / 128 / 256 多尺寸 ICO），作为 EXE 图标、窗口图标、任务栏与系统托盘图标。
+- **单文件 EXE**：把 Web UI、`WebView2Loader.dll`、版本清单种子与图标以 Win32 RCDATA 嵌入可执行文件；首次启动按内容哈希释放到 `<数据目录>/runtime/`，下载单个 `HiteBirthCraft.exe` 即可运行。发布目录与 GitHub Releases 不再需要同目录 DLL 或 `web/`、`resources/`。
+- 开源配套：README、CHANGELOG、CONTRIBUTING、SECURITY、CODE_OF_CONDUCT、Issue 模板、GitHub Actions 构建与发布工作流。
+
+### 修复
+
+- 修复 MCIMirror / CurseForge 的 `hashes` 为数组（`algo:1` SHA-1 / `algo:2` MD5）时调用 `value()` 导致的错误。
+- 修复 CurseForge 文件 `gameVersions` 兼容性解析被加载器判断拦截，导致为实例选择不匹配游戏版本的问题；现在只呈现与实例 Minecraft 版本和加载器都匹配的版本与依赖。
+- 对作者关闭第三方分发的 CurseForge 文件给出明确的兼容性原因与安装前提示，不再构造无效的官方下载端点。
+
+### 验证
+
+- `hbc_selftest.exe`：52 / 52 通过；核心自测与 `ctest` 通过。
+- 真实免 Key 调用：CurseForge `jei` 搜索 600 条、详情 50 个版本、1.21.1 + Fabric 安装计划 3 项；`resources.install` 9.1 秒完成 3 个模组（JEI / MezzConfig / Fabric API），全部位于 `mods/`。
+- Microsoft 内置 Client ID 可成功获取真实设备码；OAuth 授权 URL、PKCE / state 生成与回环错误 state 拒绝均实测通过。未完成真实账户最终登录授权。
+- LittleSkin 内置 Client ID `1514` 可成功获取真实设备码与授权链接；未完成真实账户最终授权。
+- 仅含 EXE 的空目录启动测试通过；内嵌 36 个文件（约 3.43 MB）释放正常，真实 WebView2 页面、零配置设置与 CurseForge 搜索正常。
+
+### 兼容与迁移说明
+
+- 旧版 `settings.microsoftClientId` / `curseforgeApiKey` / `curseforgeApiBase` 不会删除；若存在会作为覆盖 / 回退使用。普通用户不需要配置。
+- `accounts.msStart` 现在返回 `mode: "oauth" | "device"`；浏览器模式 `userCode` 为空，`verificationUri` 是微软官方授权 URL。旧调用 `{clientId}` 仍可工作（`clientId` 会覆盖内置值），推荐传 `{mode:"oauth"}` 或 `{mode:"device"}`。
+- 发布压缩包名称从 `HiteBirthCraft-1.0.0-win64.zip` 变为 `HiteBirthCraft-1.1.0-win64.zip`；主下载资产为单文件 `HiteBirthCraft.exe`。
+
+## [1.0.0] - 2026-12-19
+
+首个完整版本：
+
+- C++20 原生核心 + WebView2；版本与实例、组件管理、资源库、Mod / 整合包、账户与好友联机、启动、个性化、诊断维护。
+- 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
+- 52 项核心自测；MIT 许可。
+
+[1.1.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/releases/tag/v1.0.0

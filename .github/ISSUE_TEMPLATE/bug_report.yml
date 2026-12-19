@@ -1,0 +1,67 @@
+name: 缺陷报告 / Bug report
+description: 报告可复现的错误（不要包含令牌、密码或未脱敏日志）
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先确认使用的是最新 Release 的单文件 `HiteBirthCraft.exe`。
+        **请勿粘贴**访问令牌、refresh token、GitHub Token、密码、Client Secret 或完整个人路径。
+  - type: input
+    id: version
+    attributes:
+      label: 启动器版本
+      description: 例如 1.1.0；可在「设置 → 关于」查看。
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题所在模块
+      options:
+        - 安装 / 启动 / Java
+        - Microsoft 登录
+        - Yggdrasil / Yggdrasil Connect
+        - Modrinth / CurseForge 搜索或下载
+        - Mod / 整合包
+        - 界面 / 个性化 / 托盘 / SMTC
+        - 诊断 / 修复
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: 系统与运行环境
+      description: Windows 版本、WebView2 Runtime 版本、Java 版本。
+      placeholder: "Windows 11 24H2 · WebView2 159.x · Temurin 21.0.x"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. 打开……\n2. 点击……\n3. 观察到……"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 脱敏日志 / 截图
+      description: 请先移除令牌、账户名、IP、Cookie、本地用户名等个人信息。
+      render: text
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我已确认内容不包含访问令牌、密码或其他真实凭据。
+          required: true

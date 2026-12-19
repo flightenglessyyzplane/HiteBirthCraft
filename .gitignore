@@ -1,0 +1,13 @@
+# Local build / tooling / test data
+/build/
+/dist/
+/.tools/
+/.testdata/
+*.ptc-repl-*.js
+*.log
+
+# Local caches
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,221 @@
+{
+  "version": "33368ef1244f",
+  "files": [
+    {
+      "id": 1000,
+      "path": "assets/ASSETS.md",
+      "size": 418,
+      "kind": "web"
+    },
+    {
+      "id": 1001,
+      "path": "assets/audio/daybreak.wav",
+      "size": 2116844,
+      "kind": "web"
+    },
+    {
+      "id": 1002,
+      "path": "assets/backgrounds/aurora.svg",
+      "size": 36335,
+      "kind": "web"
+    },
+    {
+      "id": 1003,
+      "path": "assets/backgrounds/dawn.svg",
+      "size": 34283,
+      "kind": "web"
+    },
+    {
+      "id": 1004,
+      "path": "assets/backgrounds/dusk.svg",
+      "size": 29946,
+      "kind": "web"
+    },
+    {
+      "id": 1005,
+      "path": "assets/backgrounds/forest.svg",
+      "size": 40341,
+      "kind": "web"
+    },
+    {
+      "id": 1006,
+      "path": "assets/backgrounds/galaxy.svg",
+      "size": 36298,
+      "kind": "web"
+    },
+    {
+      "id": 1007,
+      "path": "assets/backgrounds/ocean.svg",
+      "size": 37055,
+      "kind": "web"
+    },
+    {
+      "id": 1008,
+      "path": "assets/backgrounds/sakura.svg",
+      "size": 38064,
+      "kind": "web"
+    },
+    {
+      "id": 1009,
+      "path": "assets/icon.svg",
+      "size": 3090,
+      "kind": "web"
+    },
+    {
+      "id": 1010,
+      "path": "css/base.css",
+      "size": 58651,
+      "kind": "web"
+    },
+    {
+      "id": 1011,
+      "path": "css/pages.css",
+      "size": 76358,
+      "kind": "web"
+    },
+    {
+      "id": 1012,
+      "path": "index.html",
+      "size": 17518,
+      "kind": "web"
+    },
+    {
+      "id": 1013,
+      "path": "js/actions.js",
+      "size": 651,
+      "kind": "web"
+    },
+    {
+      "id": 1014,
+      "path": "js/api.js",
+      "size": 3362,
+      "kind": "web"
+    },
+    {
+      "id": 1015,
+      "path": "js/app.js",
+      "size": 59191,
+      "kind": "web"
+    },
+    {
+      "id": 1016,
+      "path": "js/i18n/en-US.js",
+      "size": 60559,
+      "kind": "web"
+    },
+    {
+      "id": 1017,
+      "path": "js/i18n/ja-JP.js",
+      "size": 48062,
+      "kind": "web"
+    },
+    {
+      "id": 1018,
+      "path": "js/i18n/zh-CN.js",
+      "size": 59957,
+      "kind": "web"
+    },
+    {
+      "id": 1019,
+      "path": "js/i18n/zh-TW.js",
+      "size": 31319,
+      "kind": "web"
+    },
+    {
+      "id": 1020,
+      "path": "js/i18n.js",
+      "size": 1383,
+      "kind": "web"
+    },
+    {
+      "id": 1021,
+      "path": "js/pages/accounts.js",
+      "size": 37186,
+      "kind": "web"
+    },
+    {
+      "id": 1022,
+      "path": "js/pages/appearance.js",
+      "size": 16703,
+      "kind": "web"
+    },
+    {
+      "id": 1023,
+      "path": "js/pages/diagnostics.js",
+      "size": 28600,
+      "kind": "web"
+    },
+    {
+      "id": 1024,
+      "path": "js/pages/friends.js",
+      "size": 21257,
+      "kind": "web"
+    },
+    {
+      "id": 1025,
+      "path": "js/pages/home.js",
+      "size": 20963,
+      "kind": "web"
+    },
+    {
+      "id": 1026,
+      "path": "js/pages/index.js",
+      "size": 728,
+      "kind": "web"
+    },
+    {
+      "id": 1027,
+      "path": "js/pages/instances.js",
+      "size": 69224,
+      "kind": "web"
+    },
+    {
+      "id": 1028,
+      "path": "js/pages/mods.js",
+      "size": 46434,
+      "kind": "web"
+    },
+    {
+      "id": 1029,
+      "path": "js/pages/resources.js",
+      "size": 42541,
+      "kind": "web"
+    },
+    {
+      "id": 1030,
+      "path": "js/pages/settings.js",
+      "size": 16677,
+      "kind": "web"
+    },
+    {
+      "id": 1031,
+      "path": "js/pages/versions.js",
+      "size": 10304,
+      "kind": "web"
+    },
+    {
+      "id": 1032,
+      "path": "js/store.js",
+      "size": 3079,
+      "kind": "web"
+    },
+    {
+      "id": 1033,
+      "path": "js/ui.js",
+      "size": 15762,
+      "kind": "web"
+    },
+    {
+      "id": 1034,
+      "path": "loader/WebView2Loader.dll",
+      "size": 195424,
+      "kind": "loader"
+    },
+    {
+      "id": 1035,
+      "path": "seed/version_manifest_v2.json",
+      "size": 283077,
+      "kind": "seed"
+    }
+  ]
+}
