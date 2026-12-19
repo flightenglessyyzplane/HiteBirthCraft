@@ -579,8 +579,9 @@ html[data-theme="light"] .layer-backdrop { background: rgba(35, 55, 85, 0.3); }
 .task-item.running .task-ico { background: rgba(var(--accent-rgb), 0.14); color: var(--accent); border-color: rgba(var(--accent-rgb), 0.3); }
 .task-item.completed .task-ico { color: var(--green); } .task-item.failed .task-ico { color: var(--red); }
 .task-item .ti-title { font-size: 13px; font-weight: 620; }
-.task-item .ti-detail { font-size: 11.5px; color: var(--text-2); margin-top: 2px; word-break: break-word; }
-.task-item .ti-meta { display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: var(--text-3); margin-top: 7px; flex-wrap: wrap; }
+    .task-item .ti-detail { font-size: 11.5px; color: var(--text-2); margin-top: 2px; min-height: 17px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .task-item .ti-meta { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--text-3); margin-top: 7px; height: 17px; line-height: 17px; flex-wrap: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+    .task-item .ti-meta > span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .task-item .ti-error { font-size: 12px; color: #ff9c9c; margin-top: 6px; word-break: break-word; }
 .task-item .ti-result { font-size: 11.5px; color: var(--text-2); margin-top: 6px; word-break: break-all; font-family: var(--mono); }
 .task-item details { margin-top: 8px; } .task-item summary { font-size: 11.5px; color: var(--text-3); cursor: pointer; }

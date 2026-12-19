@@ -158,3 +158,14 @@
 - 新加载器：在 `Versions::GetLoaders` 增加版本目录、`InstallLoader` 增加安装策略；前端加载器卡片与 i18n `loader.*` 同步增加。
 - 新诊断规则：在 `Diagnostics::AnalyzeText` 增加特征判断与 `MakeReport`，附带可执行中文建议。
 - 新桥接方法：在 `App::HandleCall` 增加 `method == "..."` 分支，并更新 `docs/API_CONTRACT.md`；前端通过 `api.call()` 调用。
+
+
+## 11. 任务中心增量更新（v1.1.3）
+
+`task.updated` 在下载期间会以较高频率到达（进度 / bytes / speed / ETA）。任务中心禁止对此事件调用通用的 `renderLayer()`，因为该函数会替换整个 `.layer-root-inner`，使 `.drawer` 的 `drawer-in` 与 `.layer-backdrop` 的 `fade-in` 动画反复重播，也会杀死不定进度条的无限动画。
+
+- `onTaskUpdated` 合并快照后调用 `updateTasksLayer(task, prev)`。
+- 同一任务且状态稳定时，`updateTasksLayer` 只改动 `[data-task-meta]`、`.ti-detail`、`.ti-title`、`.progress > i` 的样式与文本；DOM 节点保持不变，CSS transition 与动画可连续运行。
+- 新增任务 / 状态切换 / indeterminate 切换 / 日志区首次出现时，仅调用 `refreshTasksPanelBody()` 重建 `.tasks-panel` 内部并恢复滚动位置，抽屉、遮罩与面板节点不替换。
+- `instances.changed` 与任务结束后的 `refreshInstancesSoon` 同样只刷新任务列表；`tasks.dismiss` / `tasks.clearDone` 也不调用 `renderLayer()`。
+- 样式层给 `.ti-meta` 固定高度、nowrap 与 tabular-nums，给 `.ti-detail` 单行省略，避免变化中的字节数、速度、ETA、文件名改变行高导致列表上下抖动。

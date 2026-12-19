@@ -168,25 +168,30 @@ function activeTasks() {
   return (state.boot.tasks || []).filter((x) => ['running', 'queued', 'paused'].includes(x.status));
 }
 
-function taskItemHtml(task) {
-  const status = task.status || 'queued';
-  const running = ['running', 'queued', 'paused'].includes(status);
+function taskMetaHtml(task) {
   const p = U.percent(task.progress);
   const speed = U.fmtSpeed(task.speedBps);
   const eta = U.fmtEta(task.etaSec);
   const bytes = task.bytesTotal ? `${U.fmtBytes(task.bytesDone || 0)} / ${U.fmtBytes(task.bytesTotal)}` : '';
+  return `${task.indeterminate ? `<span>${U.esc(t('tasks.working'))}</span>` : `<span class="num">${p}%</span>`}${bytes ? `<span class="num">${bytes}</span>` : ''}${speed ? `<span class="num">${speed}</span>` : ''}${eta ? `<span class="num">${U.esc(t('tasks.eta'))} ${eta}</span>` : ''}`;
+}
+
+function taskItemHtml(task) {
+  const status = task.status || 'queued';
+  const running = ['running', 'queued', 'paused'].includes(status);
+  const p = U.percent(task.progress);
   const resultPath = task.result && typeof task.result === 'object' ? (task.result.path || '') : '';
-  return `<div class="task-item ${U.esc(status)}">
+  return `<div class="task-item ${U.esc(status)}" data-task-id="${U.esc(task.id)}">
     <div class="ti-head">
       <span class="task-ico">${U.icon(U.taskIcon(task.type))}</span>
       <div class="grow">
         <div class="ti-title">${U.esc(task.title || task.type || t('tasks.unnamed'))}</div>
-        ${task.detail ? `<div class="ti-detail">${U.esc(task.detail)}</div>` : ''}
+        ${task.detail ? `<div class="ti-detail" data-task-detail>${U.esc(task.detail)}</div>` : ''}
         ${running ? `<div class="mt-8"><div class="progress thin ${task.indeterminate ? 'indeterminate' : ''}"><i style="${task.indeterminate ? '' : `width:${p}%`}"></i></div></div>
-          <div class="ti-meta">${task.indeterminate ? `<span>${U.esc(t('tasks.working'))}</span>` : `<span class="num">${p}%</span>`}${bytes ? `<span class="num">${bytes}</span>` : ''}${speed ? `<span class="num">${speed}</span>` : ''}${eta ? `<span class="num">${U.esc(t('tasks.eta'))} ${eta}</span>` : ''}</div>` : ''}
+          <div class="ti-meta" data-task-meta>${taskMetaHtml(task)}</div>` : ''}
         ${status === 'failed' && task.error ? `<div class="ti-error">${U.esc(task.error)}</div>` : ''}
         ${resultPath ? `<div class="ti-result">${U.esc(resultPath)}</div>` : ''}
-        ${Array.isArray(task.logs) && task.logs.length ? `<details ${status === 'failed' ? 'open' : ''}><summary>${U.esc(t('tasks.logs'))} (${task.logs.length})</summary><pre class="task-logs">${U.esc(task.logs.slice(-40).join('\n'))}</pre></details>` : ''}
+        ${Array.isArray(task.logs) && task.logs.length ? `<details data-task-logs ${status === 'failed' ? 'open' : ''}><summary>${U.esc(t('tasks.logs'))} (${task.logs.length})</summary><pre class="task-logs">${U.esc(task.logs.slice(-40).join('\n'))}</pre></details>` : ''}
       </div>
       <div class="col gap-6" style="align-items:flex-end;flex:none">
         ${running ? `<button class="btn sm" data-action="tasks.cancel" data-id="${U.esc(task.id)}">${U.icon('x')}${U.esc(t('tasks.cancel'))}</button>` : `<span class="badge ${status === 'completed' ? 'green' : status === 'failed' ? 'red' : ''}">${U.esc(U.taskStatusLabel(status))}</span>`}
@@ -197,23 +202,111 @@ function taskItemHtml(task) {
   </div>`;
 }
 
+function tasksPanelBodyHtml() {
+  const tasks = state.boot.tasks || [];
+  const live = tasks.filter((x) => ['running', 'queued', 'paused'].includes(x.status));
+  const done = tasks.filter((x) => !['running', 'queued', 'paused'].includes(x.status))
+    .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+  let body = '';
+  if (!tasks.length) {
+    body = U.emptyState({ iconName: 'inbox', title: t('tasks.empty'), text: t('tasks.emptyText') });
+  } else {
+    if (live.length) body += `<div class="task-section-title">${U.esc(t('tasks.inProgress'))} · ${live.length}</div>${live.map(taskItemHtml).join('')}`;
+    if (done.length) body += `<div class="task-section-title">${U.esc(t('tasks.finished'))}</div>${done.slice(0, 20).map(taskItemHtml).join('')}`;
+  }
+  return body;
+}
+
+function findTaskNode(panel, id) {
+  for (const el of panel.querySelectorAll('.task-item')) {
+    if (el.dataset.taskId === id) return el;
+  }
+  return null;
+}
+
+function syncTaskClearButton() {
+  const clearBtn = layerRoot?.querySelector('[data-task-clear]');
+  if (!clearBtn) return;
+  const hasDone = (state.boot.tasks || []).some((x) => !['running', 'queued', 'paused'].includes(x.status));
+  clearBtn.classList.toggle('hidden', !hasDone);
+}
+
+// Rebuild only the list area (never the drawer/backdrop). Used when a task is added,
+// changes phase, or its log section appears/disappears. Keeps scroll position, and
+// crucially does not restart the drawer slide-in animation.
+function refreshTasksPanelBody() {
+  const panel = layerRoot?.querySelector('.tasks-panel');
+  if (!panel) return false;
+  const scrollTop = panel.scrollTop;
+  panel.innerHTML = tasksPanelBodyHtml();
+  panel.scrollTop = scrollTop;
+  syncTaskClearButton();
+  return true;
+}
+
+// High-frequency task.updated events only arrive for progress/speed/ETA changes.
+// Patch those values in place so the drawer chrome, item nodes and CSS animations
+// (indeterminate bar, progress flow) stay alive instead of being recreated every tick.
+function updateTasksLayer(task, prev) {
+  const panel = layerRoot?.querySelector('.tasks-panel');
+  if (!panel) return false;
+  const status = task.status || 'queued';
+  const prevStatus = prev ? (prev.status || 'queued') : '';
+  const item = findTaskNode(panel, task.id);
+  const prevLogs = !!(prev && Array.isArray(prev.logs) && prev.logs.length);
+  const nowLogs = Array.isArray(task.logs) && task.logs.length > 0;
+  const structural = !item || !prev || prevStatus !== status ||
+    !!prev.indeterminate !== !!task.indeterminate || prevLogs !== nowLogs;
+  if (structural) return refreshTasksPanelBody();
+  const titleEl = item.querySelector('.ti-title');
+  const titleText = task.title || task.type || t('tasks.unnamed');
+  if (titleEl && titleEl.textContent !== titleText) titleEl.textContent = titleText;
+  const detailText = task.detail || '';
+  let detailEl = item.querySelector('[data-task-detail]');
+  if (detailText) {
+    if (!detailEl && titleEl) {
+      detailEl = document.createElement('div');
+      detailEl.className = 'ti-detail';
+      detailEl.setAttribute('data-task-detail', '');
+      titleEl.insertAdjacentElement('afterend', detailEl);
+    }
+    if (detailEl && detailEl.textContent !== detailText) detailEl.textContent = detailText;
+  } else if (detailEl) detailEl.remove();
+  const metaEl = item.querySelector('[data-task-meta]');
+  if (metaEl) {
+    const html = taskMetaHtml(task);
+    if (metaEl.innerHTML !== html) metaEl.innerHTML = html;
+  }
+  const bar = item.querySelector('.progress > i');
+  if (bar && !task.indeterminate) bar.style.width = `${U.percent(task.progress)}%`;
+  if (nowLogs) {
+    const logsEl = item.querySelector('[data-task-logs]');
+    if (logsEl) {
+      const summary = logsEl.querySelector('summary');
+      if (summary) {
+        const summaryText = `${t('tasks.logs')} (${task.logs.length})`;
+        if (summary.textContent !== summaryText) summary.textContent = summaryText;
+      }
+      const pre = logsEl.querySelector('pre');
+      if (pre) {
+        const logText = task.logs.slice(-40).join('\n');
+        if (pre.textContent !== logText) pre.textContent = logText;
+      }
+    }
+  }
+  return true;
+}
+
 LAYERS.tasks = {
   render() {
     const tasks = state.boot.tasks || [];
-    const live = tasks.filter((x) => ['running', 'queued', 'paused'].includes(x.status));
     const done = tasks.filter((x) => !['running', 'queued', 'paused'].includes(x.status))
       .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
-    let body = '';
-    if (!tasks.length) {
-      body = U.emptyState({ iconName: 'inbox', title: t('tasks.empty'), text: t('tasks.emptyText') });
-    } else {
-      if (live.length) body += `<div class="task-section-title">${U.esc(t('tasks.inProgress'))} · ${live.length}</div>${live.map(taskItemHtml).join('')}`;
-      if (done.length) body += `<div class="task-section-title">${U.esc(t('tasks.finished'))}</div>${done.slice(0, 20).map(taskItemHtml).join('')}`;
-    }
+    const body = tasksPanelBodyHtml();
     return `<div class="drawer wide" role="dialog" aria-modal="true" aria-label="${U.esc(t('tasks.title'))}">
       <div class="layer-head">
         <div class="layer-titles"><h2>${U.icon('download')} ${U.esc(t('tasks.title'))}</h2><div class="layer-sub">${U.esc(t('tasks.sub'))}</div></div>
-        ${done.length ? `<button class="btn sm ghost" data-action="tasks.clearDone">${U.icon('trash')}${U.esc(t('tasks.clearDone'))}</button>` : ''}
+        <button class="btn sm ghost ${done.length ? '' : 'hidden'}" data-action="tasks.clearDone" data-task-clear>${U.icon('trash')}${U.esc(t('tasks.clearDone'))}</button>
         <button class="icon-btn layer-x" data-action="layer.close" aria-label="${U.esc(t('common.close'))}">${U.icon('x')}</button>
       </div>
       <div class="layer-body tasks-panel" style="padding:0 0 12px">${body}</div>
@@ -719,7 +812,8 @@ function refreshInstancesSoon(delay = 350) {
       renderShell();
       if (!['settings', 'appearance'].includes(state.route)) renderMain();
       const ln = state.layer?.name;
-      if (ln && ln !== 'instance-detail') renderLayer();
+      if (ln === 'tasks') refreshTasksPanelBody();
+      else if (ln && ln !== 'instance-detail') renderLayer();
     } catch (err) { console.warn('[instances.list]', err); }
   }, delay);
 }
@@ -729,18 +823,20 @@ function onTaskUpdated(task) {
   const tasks = state.boot.tasks;
   const i = tasks.findIndex((x) => x.id === task.id);
   const prev = i >= 0 ? tasks[i] : null;
-  if (i >= 0) tasks[i] = { ...prev, ...task }; else tasks.unshift(task);
+  let current;
+  if (i >= 0) { tasks[i] = { ...prev, ...task }; current = tasks[i]; }
+  else { tasks.unshift(task); current = tasks[0]; }
   updateTaskBadges();
   if (state.layer) {
     const n = state.layer.name;
-    if (n === 'tasks') renderLayer();
+    if (n === 'tasks') updateTasksLayer(current, prev);
     else if (n === 'create-progress' && state.layer.data.taskId === task.id) renderLayer();
     else if (n === 'instance-detail' && state.layer.data.tab === 'components' && state.layer.data.compTaskId === task.id) renderLayer();
     else if (n === 'modpack-export' && state.layer.data.taskId === task.id) renderLayer();
   }
   const terminal = ['completed', 'failed', 'cancelled'].includes(task.status);
   const wasTerminal = prev && ['completed', 'failed', 'cancelled'].includes(prev.status);
-  if (terminal && !wasTerminal) onTaskFinished(tasks[i]);
+  if (terminal && !wasTerminal) onTaskFinished(current);
 }
 
 function onTaskFinished(task) {
@@ -761,7 +857,8 @@ function handleEvent(ev, data) {
         renderShell();
         if (!['settings', 'appearance'].includes(state.route)) renderMain();
         const ln = state.layer?.name;
-        if (ln && !['instance-detail', 'settings-draft'].includes(ln)) renderLayer();
+        if (ln === 'tasks') refreshTasksPanelBody();
+        else if (ln && !['instance-detail', 'settings-draft'].includes(ln)) renderLayer();
         break;
       }
       case 'game.started': {
@@ -953,8 +1050,8 @@ registerActions({
     const id = el.dataset.id; el.disabled = true;
     try { await api.call('tasks.cancel', { id }); } catch (err) { el.disabled = false; throw err; }
   },
-  'tasks.dismiss': (ctx, el) => { state.boot.tasks = state.boot.tasks.filter((x) => x.id !== el.dataset.id); updateTaskBadges(); renderLayer(); },
-  'tasks.clearDone': () => { state.boot.tasks = state.boot.tasks.filter((x) => ['running', 'queued', 'paused'].includes(x.status)); updateTaskBadges(); renderLayer(); },
+  'tasks.dismiss': (ctx, el) => { state.boot.tasks = state.boot.tasks.filter((x) => x.id !== el.dataset.id); updateTaskBadges(); refreshTasksPanelBody(); },
+  'tasks.clearDone': () => { state.boot.tasks = state.boot.tasks.filter((x) => ['running', 'queued', 'paused'].includes(x.status)); updateTaskBadges(); refreshTasksPanelBody(); },
   'tasks.openPath': async (ctx, el) => { await api.call('app.openExternal', { target: el.dataset.path }); },
   'bgm.toggle': () => toggleAudio(),
   'bgm.next': () => stepTrack(1, true),

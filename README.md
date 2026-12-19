@@ -21,6 +21,8 @@
 
 </div>
 
+> **v1.1.3 任务中心修复**：任务运行中只原地更新进度条、速度、ETA、详情文本，不再在每个 `task.updated` 事件上重绘整个任务抽屉 / 列表；抽屉、背景遮罩、任务条目与进度动画保持同一 DOM 节点，列表行高固定，消除「抽搐」、闪烁与滚动 / 动画重置。
+>
 > **v1.1.2 登录修复**：修复登录完成阶段遇到 JSON `null` 字段时触发 `[json.exception.type_error.306] cannot use value() with null` 的问题（OAuth / Xbox / Minecraft 响应现在全部类型安全读取）。内置 PCL CE 公共客户端默认使用 **微软官方设备码登录**，无需 Client ID，也不会再打开带有未注册 `redirect_uri` 的授权页。系统浏览器 + PKCE 仅作为自有 Azure 应用（已在 Microsoft Entra 注册 `http://localhost` 回环重定向 URI）的高级选项。
 
 ![首页](docs/screenshots/home.png)
@@ -123,7 +125,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.2-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.3-win64.zip`。
 
 手动构建：
 
@@ -165,10 +167,11 @@ cmake --build build --target HiteBirthCraft hbc_selftest -j 4
 └─ dist/                         本地构建产物（已加入 .gitignore）
 ```
 
-## 测试与验证（v1.1.2）
+## 测试与验证（v1.1.3）
 
 - `build/hbc_selftest.exe`：**52 passed, 0 failed**；覆盖 CNG 哈希、离线 UUID、DPAPI、版本范围 / Maven / 规则、ZIP 与路径穿越、设置持久化、实例隔离、Fabric / Forge 元数据、Jar-in-Jar、依赖关系、诊断、整合包格式、房间码、HTTP Range 206 续传与任务队列。
 - **CurseForge 免 Key**（真实请求，无 API Key）：`resources.search` 搜索 `jei` 返回 600 条结果中的 Just Enough Items；`resources.details` 返回 50 个版本；针对 1.21.1 + Fabric 实例的计划选择了 JEI 19.76.1.484、MezzConfig 0.7.5、Fabric API 0.116.19+1.21.1，下载地址均为 `mod.mcimirror.top`；`resources.install` **9.1 秒完成 3 个文件**，`mods.list` 显示 3 个已启用模组。
+- **任务中心防抖（v1.1.3）**：真实 WebView2 中注入 120 次高频 `task.updated` 合成进度（0–99%、极端 bytes / speed / ETA / 超长文件名），验证 `.drawer`、`.layer-backdrop`、`.tasks-panel`、任务条目、进度条与元信息节点始终是同一 DOM 节点；列表高度恒定（103.5 px），抽屉动画保持 `finished` 不重播；日志出现、任务完成与延迟的实例刷新后抽屉仍不重建。
 - **Microsoft 登录 JSON 兼容（v1.1.2）**：`CompleteMicrosoft`、Microsoft 令牌轮询 / 授权码兑换、设备码申请、`ExtractOidcError` 与令牌刷新路径中的全部 JSON 字段读取改为 `JsonString` / `JsonInt` / `XblDisplayClaimUhs`；对 `refresh_token: null`、`expires_in: null`、`Token: null`、`DisplayClaims.xui` 缺失、`skins[0]` 缺失等返回默认值或明确错误，不再触发 `cannot use value() with null`。构建通过并继续返回真实微软一次性设备码；真实账户最终授权需用户完成浏览器确认。
 - **Microsoft 免 Client ID（v1.1.1）**：`accounts.msStart` 不传参数或传 `{mode:"oauth"}` 且使用内置公共 Client ID 时，后端自动回退到设备码流程，返回 `mode:"device"` 与真实微软一次性 `userCode`；WebView 向导弹窗默认只有一个「获取设备码并登录（推荐）」主按钮，不再显示会触发 `redirect_uri` 错误的浏览器按钮。只有显式覆盖 `clientId` 为自有的、已注册 `http://localhost` 回环重定向 URI 的 Azure 应用时才使用浏览器 + PKCE（v1.1.0 已验证该自有用例的 PKCE / state / 回环校验逻辑）。**真实微软账户的最终浏览器授权尚未在自动化环境完成。**
 - **LittleSkin Yggdrasil Connect 免 Client ID**：`accounts.yggConnectStart` 不传 `clientId` 成功返回 LittleSkin 的设备码授权链接（内置 1514），`accounts.msStart` 同样可直接获取微软设备码；两者均可取消。

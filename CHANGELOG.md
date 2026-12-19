@@ -2,6 +2,24 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.1.3] - 2026-12-19
+
+### 修复
+
+- **任务中心运行中「抽搐」/ 闪烁**：此前每个 `task.updated` 事件（进度、速度、ETA 高频刷新）都会调用 `renderLayer()` 替换整个抽屉与遮罩，导致 `.drawer` 的 `drawer-in` 与 `.layer-backdrop` 的 `fade-in` 反复从头播放，任务条目与不定进度条动画也被重建。v1.1.3 改为原地增量更新：
+  - 同一任务、同一状态下只更新 `.ti-title` / `.ti-detail` / `[data-task-meta]` 文本与 `.progress > i` 宽度，保留抽屉、遮罩、面板、任务条目和进度条 DOM 节点；
+  - 仅当新增任务、状态变化、indeterminate 切换或日志区首次出现时，才重建任务列表面板（仍保留抽屉和遮罩节点），并保存滚动位置；
+  - `instances.changed`、任务完成后的 `refreshInstancesSoon` 延迟刷新以及 `tasks.dismiss` / `tasks.clearDone` 都只刷新列表，不再重播抽屉滑入动画。
+- **任务行高稳定**：`.ti-meta` 固定行高、`font-variant-numeric: tabular-nums`、单行数值不换行；`.ti-detail` 单行省略，避免速度 / ETA / 文件名长度变化造成列表上下跳动。
+- **新增任务首帧渲染修复**：`onTaskUpdated` 在任务被 `unshift` 插入数组后正确取用 `tasks[0]`，修复首次任务更新时读取 `tasks[-1]` 导致的 `Cannot read properties of undefined (reading 'status')`。
+
+### 验证
+
+- 真实 WebView2 中打开任务中心，注入 120 次合成 `task.updated`（0–99%、bytes / speed / ETA 极端值、长短文件名变化）：抽屉、遮罩、面板、任务条目、进度条、meta 节点全部保持同一引用；列表高度固定 103.5 px；抽屉动画状态保持 `finished`，不重新播放。
+- 日志区出现、任务完成、延迟实例列表刷新后，抽屉 / 遮罩 / 面板均保持原节点。
+- `hbc_selftest.exe` 52 / 52 通过；单文件 EXE 独立启动正常。
+- 发布资产：`HiteBirthCraft.exe` 与 `HiteBirthCraft-1.1.3-win64.zip`。
+
 ## [1.1.2] - 2026-12-19
 
 ### 修复
@@ -76,6 +94,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.1.3]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.0.0...v1.1.0

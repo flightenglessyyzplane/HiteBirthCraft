@@ -59,3 +59,12 @@
 |---|---|---|
 | 修复登录阶段 `type_error.306 cannot use value() with null` | `JsonString` / `JsonInt` / `XblDisplayClaimUhs` 类型安全读取；覆盖设备码申请、令牌轮询、授权码兑换、`CompleteMicrosoft`（Xbox / XSTS / MC / entitlements / profile）、`ExtractOidcError`、`PrepareForLaunch` 令牌刷新与存档字段读取 | `accounts.cpp` 编译通过；`hbc_selftest.exe` 52 / 52；仍可返回真实微软一次性设备码。因需账户持有人交互，未完成真实账户最终授权复测 |
 | 异常响应不再冒出内部 JSON 错误 | `access_token` / `device_code` / `Token` 为空或类型错误时返回明确中文登录错误；显式 null 使用安全默认 | 代码审计（逐字段）；无真实失败响应样本可回放 |
+
+
+## v1.1.3 增补（任务中心运行期稳定性）
+
+| 需求 | 实现 | 验证 |
+|---|---|---|
+| 修复任务中心运行时抽搐 / 闪烁 | `updateTasksLayer` 原地更新进度、meta、详情、日志；仅新增任务 / 状态变化 / indeterminate / 日志区首次出现时调用 `refreshTasksPanelBody` 重建列表面板，不重建抽屉与遮罩；`instances.changed`、`refreshInstancesSoon`、dismiss / clearDone 均改为局部刷新 | **真实 WebView2 实测**：120 次高频 `task.updated` 后 drawer / backdrop / panel / item / bar / meta 节点引用完全不变，列表高度恒为 103.5 px，drawer 动画保持 finished；完成与延迟刷新后也不重播动画 |
+| 稳定任务行高 | `.ti-meta` 固定 17px 高度、不换行、tabular-nums；`.ti-detail` 单行省略 | 极端速度 / ETA / 长文件名合成数据下高度变化 < 0.2 px |
+| 首次任务更新正确渲染 | `onTaskUpdated` 使用 `current = tasks[0]`（新增时）避免 `tasks[-1]` 未定义 | 首次插入任务后 `.task-item` 与进度条立即创建；无 console error |

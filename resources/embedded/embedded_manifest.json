@@ -1,5 +1,5 @@
 {
-  "version": "6f075d60027a",
+  "version": "2afd66de093e",
   "files": [
     {
       "id": 1000,
@@ -64,7 +64,7 @@
     {
       "id": 1010,
       "path": "css/base.css",
-      "size": 58651,
+      "size": 58954,
       "kind": "web"
     },
     {
@@ -94,7 +94,7 @@
     {
       "id": 1015,
       "path": "js/app.js",
-      "size": 59191,
+      "size": 63297,
       "kind": "web"
     },
     {
