@@ -42,4 +42,4 @@ jobs:
           if-no-files-found: error
           path: |
             dist/HiteBirthCraft.exe
-            dist/HiteBirthCraft-1.1.1-win64.zip
+            dist/HiteBirthCraft-1.1.2-win64.zip

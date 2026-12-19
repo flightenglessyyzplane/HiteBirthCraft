@@ -10,7 +10,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $build = Join-Path $root "build"
 $distRoot = Join-Path $root "dist"
 $dist = Join-Path $distRoot "HiteBirthCraft"
-$version = "1.1.1"
+$version = "1.1.2"
 $zipPath = Join-Path $distRoot "HiteBirthCraft-$version-win64.zip"
 
 if (-not $MsysRoot) {

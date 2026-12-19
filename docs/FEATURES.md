@@ -51,3 +51,11 @@
 | 单文件 EXE | `scripts/embed-assets.mjs` 生成 RCDATA；`App::PrepareEmbeddedRuntime` 释放到数据目录；`FindWebDir` / loader 优先使用；构建脚本发布目录只含 EXE | **实测**：仅复制单个 EXE 到空目录、全新数据目录启动成功；释放 36 文件 / 3.43 MB；真实 UI 与免 Key 搜索正常 |
 | 开源与发布 | README、CHANGELOG、MIT LICENSE、CONTRIBUTING、SECURITY、CODE_OF_CONDUCT、Issue / PR 模板、GitHub Actions CI / Release | 已写入仓库；GitHub 发布结果见 Releases |
 
+
+
+## v1.1.2 增补（Microsoft 登录 JSON null 兼容）
+
+| 需求 | 实现 | 验证 |
+|---|---|---|
+| 修复登录阶段 `type_error.306 cannot use value() with null` | `JsonString` / `JsonInt` / `XblDisplayClaimUhs` 类型安全读取；覆盖设备码申请、令牌轮询、授权码兑换、`CompleteMicrosoft`（Xbox / XSTS / MC / entitlements / profile）、`ExtractOidcError`、`PrepareForLaunch` 令牌刷新与存档字段读取 | `accounts.cpp` 编译通过；`hbc_selftest.exe` 52 / 52；仍可返回真实微软一次性设备码。因需账户持有人交互，未完成真实账户最终授权复测 |
+| 异常响应不再冒出内部 JSON 错误 | `access_token` / `device_code` / `Token` 为空或类型错误时返回明确中文登录错误；显式 null 使用安全默认 | 代码审计（逐字段）；无真实失败响应样本可回放 |

@@ -21,7 +21,7 @@
 
 </div>
 
-> **v1.1.1 登录修复**：内置 PCL CE 公共客户端默认使用 **微软官方设备码登录**，无需 Client ID，也不会再打开带有未注册 `redirect_uri` 的授权页。系统浏览器 + PKCE 仅作为自有 Azure 应用（已在 Microsoft Entra 注册 `http://localhost` 回环重定向 URI）的高级选项。
+> **v1.1.2 登录修复**：修复登录完成阶段遇到 JSON `null` 字段时触发 `[json.exception.type_error.306] cannot use value() with null` 的问题（OAuth / Xbox / Minecraft 响应现在全部类型安全读取）。内置 PCL CE 公共客户端默认使用 **微软官方设备码登录**，无需 Client ID，也不会再打开带有未注册 `redirect_uri` 的授权页。系统浏览器 + PKCE 仅作为自有 Azure 应用（已在 Microsoft Entra 注册 `http://localhost` 回环重定向 URI）的高级选项。
 
 ![首页](docs/screenshots/home.png)
 
@@ -38,7 +38,7 @@ Windows 可能会对首次下载的未签名 EXE 显示 SmartScreen 提示；可
 
 ## 零配置登录与资源通道（PCL CE 同款方案）
 
-v1.1.0 起（v1.1.1 修正微软默认流程），微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用户申请或粘贴 **Client ID / API Key**。设置在「设置 → 下载与镜像」的「零配置登录与资源通道」卡片中展示状态。
+v1.1.0 起（v1.1.1 修正微软默认流程，v1.1.2 修复登录完成阶段的 JSON null 兼容性），微软登录、Yggdrasil Connect 与 CurseForge 均不再要求用户申请或粘贴 **Client ID / API Key**。设置在「设置 → 下载与镜像」的「零配置登录与资源通道」卡片中展示状态。
 
 | 功能 | 方案 | 用户需要填写 |
 |---|---|---|
@@ -123,7 +123,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.1-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.1.2-win64.zip`。
 
 手动构建：
 
@@ -165,10 +165,11 @@ cmake --build build --target HiteBirthCraft hbc_selftest -j 4
 └─ dist/                         本地构建产物（已加入 .gitignore）
 ```
 
-## 测试与验证（v1.1.1）
+## 测试与验证（v1.1.2）
 
 - `build/hbc_selftest.exe`：**52 passed, 0 failed**；覆盖 CNG 哈希、离线 UUID、DPAPI、版本范围 / Maven / 规则、ZIP 与路径穿越、设置持久化、实例隔离、Fabric / Forge 元数据、Jar-in-Jar、依赖关系、诊断、整合包格式、房间码、HTTP Range 206 续传与任务队列。
 - **CurseForge 免 Key**（真实请求，无 API Key）：`resources.search` 搜索 `jei` 返回 600 条结果中的 Just Enough Items；`resources.details` 返回 50 个版本；针对 1.21.1 + Fabric 实例的计划选择了 JEI 19.76.1.484、MezzConfig 0.7.5、Fabric API 0.116.19+1.21.1，下载地址均为 `mod.mcimirror.top`；`resources.install` **9.1 秒完成 3 个文件**，`mods.list` 显示 3 个已启用模组。
+- **Microsoft 登录 JSON 兼容（v1.1.2）**：`CompleteMicrosoft`、Microsoft 令牌轮询 / 授权码兑换、设备码申请、`ExtractOidcError` 与令牌刷新路径中的全部 JSON 字段读取改为 `JsonString` / `JsonInt` / `XblDisplayClaimUhs`；对 `refresh_token: null`、`expires_in: null`、`Token: null`、`DisplayClaims.xui` 缺失、`skins[0]` 缺失等返回默认值或明确错误，不再触发 `cannot use value() with null`。构建通过并继续返回真实微软一次性设备码；真实账户最终授权需用户完成浏览器确认。
 - **Microsoft 免 Client ID（v1.1.1）**：`accounts.msStart` 不传参数或传 `{mode:"oauth"}` 且使用内置公共 Client ID 时，后端自动回退到设备码流程，返回 `mode:"device"` 与真实微软一次性 `userCode`；WebView 向导弹窗默认只有一个「获取设备码并登录（推荐）」主按钮，不再显示会触发 `redirect_uri` 错误的浏览器按钮。只有显式覆盖 `clientId` 为自有的、已注册 `http://localhost` 回环重定向 URI 的 Azure 应用时才使用浏览器 + PKCE（v1.1.0 已验证该自有用例的 PKCE / state / 回环校验逻辑）。**真实微软账户的最终浏览器授权尚未在自动化环境完成。**
 - **LittleSkin Yggdrasil Connect 免 Client ID**：`accounts.yggConnectStart` 不传 `clientId` 成功返回 LittleSkin 的设备码授权链接（内置 1514），`accounts.msStart` 同样可直接获取微软设备码；两者均可取消。
 - **单文件 EXE**：把 `build/HiteBirthCraft.exe` 单独复制到空目录（目录内只有 EXE）启动成功，无 `web/`、`resources/`、`WebView2Loader.dll`；首次启动在数据目录释放 36 个内嵌文件（约 3.43 MB），WebView2 页面、零配置设置卡片与 CurseForge 搜索均正常。
@@ -179,7 +180,7 @@ cmake --build build --target HiteBirthCraft hbc_selftest -j 4
 
 ## 已知限制
 
-1. **真实账户最终授权未完成**：本次验证到了微软与 LittleSkin 的真实设备码 / 授权端点（并验证了自有应用场景的 PKCE / 回环校验逻辑），但没有账户持有人交互式输入凭据，因此未声称完成真实 Microsoft / LittleSkin 账户的最终签名登录；需要你的正版账户在浏览器确认授权。v1.1.1 已修复内置微软客户端使用浏览器授权码流程时的 `invalid redirect_uri`：内置客户端改为设备码，浏览器 + PKCE 仅用于已注册回环地址的自有 Azure 应用。
+1. **真实账户最终授权未完成**：本次验证到了微软与 LittleSkin 的真实设备码 / 授权端点（并验证了自有应用场景的 PKCE / 回环校验逻辑），但没有账户持有人交互式输入凭据，因此未声称完成真实 Microsoft / LittleSkin 账户的最终签名登录；需要你的正版账户在浏览器确认授权。v1.1.1 已修复内置微软客户端使用浏览器授权码流程时的 `invalid redirect_uri`：内置客户端改为设备码，浏览器 + PKCE 仅用于已注册回环地址的自有 Azure 应用。v1.1.2 进一步修复了登录完成阶段对 JSON `null` 字段读取时的 `type_error.306`；该修复通过代码审计与构建验证，完整交互式授权仍待账户持有人确认。
 2. **CurseForge**：免 Key 通道依赖 PCL CE 同款 MCIMirror；作者禁止第三方分发的文件不能下载（界面会说明）。镜像服务可能变更或限速，届时可用高级设置覆盖 base/key（官方 API Key 仍受支持），或改用 Modrinth。
 3. **Yggdrasil Connect**：内置 LittleSkin Client ID 1514；其它服务器若既不公开 `shared_client_id` 也不在 PCL CE 内置列表，仍需在其处注册客户端并在高级选项填写；ID Token 校验了声明，但未实现完整 JOSE 签名验证。
 4. **账号 / 令牌安全**：OAuth refresh token 与访问令牌使用 DPAPI 保护；不要把配置目录分享给他人。公共 OAuth Client ID 不是秘密，但你的登录令牌是。

@@ -2,6 +2,21 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.1.2] - 2026-12-19
+
+### 修复
+
+- **Microsoft 登录完成阶段 `[json.exception.type_error.306] cannot use value() with null`**：nlohmann::json 对「字段存在但值为 null」的 `.value(key, default)` 会抛出异常。Microsoft 登录链路（设备码申请、令牌轮询、授权码兑换、Xbox Live、XSTS、Minecraft 登录、正版档案、错误提取与令牌刷新）中的所有字段读取改为类型安全的 `JsonString` / `JsonInt` / `XblDisplayClaimUhs`。
+- 现在 `refresh_token: null`、`access_token: null`、`expires_in: null`、`Token: null`、`DisplayClaims.xui` 缺失或元素异常、`skins[0]` 缺失等都会使用安全的默认值 / 返回明确登录错误，而不再让内部 JSON 异常冒到 UI。
+- 设备码申请接口也开始校验 `device_code` / `user_code` 的类型与空值；格式异常时给出可读错误而不是类型异常。
+
+### 验证
+
+- `src/core/accounts.cpp` 编译通过；`hbc_selftest.exe` 52 / 52 通过。
+- 安全字段读取覆盖实际登录路径；默认设备码流程仍能返回真实微软一次性代码（启动验证）。
+- 本轮未能用真实 Microsoft 账户完成最终授权来复现原故障点；修复依据为异常类型与登录链路逐字段审计。
+- GitHub Actions Windows x64 构建与发布工作流通过；发布资产为单文件 `HiteBirthCraft.exe` 与 `HiteBirthCraft-1.1.2-win64.zip`。
+
 ## [1.1.1] - 2026-12-19
 
 ### 修复
@@ -61,6 +76,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.1.2]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/releases/tag/v1.0.0

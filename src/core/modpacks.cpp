@@ -11,7 +11,7 @@ namespace hbc {
 
 namespace {
 
-const char* kPackUa = "HiteBirthCraft/1.1.1 (Windows launcher; modpack export)";
+const char* kPackUa = "HiteBirthCraft/1.1.2 (Windows launcher; modpack export)";
 
 Json ParseJsonOrThrow(const std::string& text, const std::string& what) {
     try {

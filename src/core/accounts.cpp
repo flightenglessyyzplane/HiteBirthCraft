@@ -25,6 +25,36 @@ std::optional<Json> TryParseJson(const std::string& text) {
     }
 }
 
+// OAuth / Xbox / Minecraft responses sometimes contain explicit JSON nulls for
+// optional fields (for example refresh_token). nlohmann's object.value(key, default)
+// throws type_error.306 when the key exists but is null, so all login-path reads go
+// through these type-checked helpers instead.
+std::string JsonString(const Json& object, const char* key, const std::string& fallback = "") {
+    if (!object.is_object()) return fallback;
+    auto it = object.find(key);
+    if (it == object.end() || !it->is_string()) return fallback;
+    return it->get<std::string>();
+}
+
+int64_t JsonInt(const Json& object, const char* key, int64_t fallback = 0) {
+    if (!object.is_object()) return fallback;
+    auto it = object.find(key);
+    if (it == object.end()) return fallback;
+    if (it->is_number_integer()) return it->get<int64_t>();
+    if (it->is_number_unsigned()) return static_cast<int64_t>(it->get<uint64_t>());
+    if (it->is_number_float()) return static_cast<int64_t>(it->get<double>());
+    return fallback;
+}
+
+std::string XblDisplayClaimUhs(const Json& root) {
+    if (!root.is_object()) return "";
+    auto claims = root.find("DisplayClaims");
+    if (claims == root.end() || !claims->is_object()) return "";
+    auto xui = claims->find("xui");
+    if (xui == claims->end() || !xui->is_array() || xui->empty()) return "";
+    return JsonString((*xui)[0], "uhs");
+}
+
 std::string QueryHost(const std::string& url) {
     auto scheme = url.find("://");
     if (scheme == std::string::npos) return url;
@@ -272,8 +302,9 @@ Json Accounts::MsStart(const Json& params) {
     auto res = HttpPostForm(authority + "devicecode", form);
     if (!res.transportOk()) throw AppError("NETWORK_ERROR", "无法连接微软登录服务：" + res.error);
     auto parsed = TryParseJson(res.body);
-    if (!res.ok() || !parsed || !parsed->contains("device_code")) {
-        std::string desc = parsed ? (*parsed).value("error_description", (*parsed).value("error", "")) : "";
+    std::string deviceCode = parsed ? JsonString(*parsed, "device_code") : "";
+    if (!res.ok() || !parsed || deviceCode.empty()) {
+        std::string desc = parsed ? ExtractOidcError(*parsed, &res) : res.error;
         throw AppError("MS_START_FAILED", "无法启动微软设备登录：" + (desc.empty() ? "HTTP " + std::to_string(res.status) : desc));
     }
     auto flow = std::make_shared<Flow>();
@@ -281,11 +312,11 @@ Json Accounts::MsStart(const Json& params) {
     flow->provider = "microsoft";
     flow->mode = "device";
     flow->clientId = clientId;
-    flow->deviceCode = parsed->value("device_code", "");
-    flow->userCode = parsed->value("user_code", "");
-    flow->verificationUri = parsed->value("verification_uri", "https://microsoft.com/devicelogin");
-    flow->intervalSec = std::max(5, parsed->value("interval", 5));
-    flow->expiresIn = parsed->value("expires_in", 900);
+    flow->deviceCode = deviceCode;
+    flow->userCode = JsonString(*parsed, "user_code");
+    flow->verificationUri = JsonString(*parsed, "verification_uri", "https://microsoft.com/devicelogin");
+    flow->intervalSec = std::max(5, static_cast<int>(JsonInt(*parsed, "interval", 5)));
+    flow->expiresIn = static_cast<int>(JsonInt(*parsed, "expires_in", 900));
     flow->createdAtMs = NowMs();
     {
         std::lock_guard<std::mutex> lock(flowsMutex_);
@@ -295,7 +326,7 @@ Json Accounts::MsStart(const Json& params) {
     return Json{{"flowId", flow->id}, {"mode", "device"}, {"userCode", flow->userCode},
                 {"verificationUri", flow->verificationUri}, {"verificationUriComplete", flow->verificationUri},
                 {"expiresIn", flow->expiresIn}, {"interval", flow->intervalSec},
-                {"message", parsed->value("message", "")}};
+                {"message", JsonString(*parsed, "message")}};
 }
 
 std::shared_ptr<Accounts::Flow> Accounts::GetFlow(const std::string& id) {
@@ -349,10 +380,11 @@ void Accounts::FinishFlow(const std::shared_ptr<Flow>& flow, const std::string& 
 
 std::string Accounts::ExtractOidcError(const Json& data, const HttpResult* res) {
     if (data.is_object()) {
-        auto err = data.value("error", "");
-        auto desc = data.value("error_description", "");
+        auto err = JsonString(data, "error");
+        auto desc = JsonString(data, "error_description");
         if (!err.empty()) return desc.empty() ? err : (err + ": " + desc);
-        if (data.contains("message") && data["message"].is_string()) return data["message"].get<std::string>();
+        auto message = JsonString(data, "message");
+        if (!message.empty()) return message;
     }
     if (res) return res->error.empty() ? "HTTP " + std::to_string(res->status) : res->error;
     return "未知错误";
@@ -375,10 +407,10 @@ void Accounts::PollMicrosoft(std::shared_ptr<Flow> flow) {
                            "&client_id=" + UrlEncode(flow->clientId) + "&device_code=" + UrlEncode(flow->deviceCode);
         auto res = HttpPostForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", form);
         auto parsed = TryParseJson(res.body);
-        if (parsed && parsed->contains("access_token")) {
+        std::string msAccessToken = parsed ? JsonString(*parsed, "access_token") : "";
+        if (parsed && !msAccessToken.empty()) {
             try {
-                auto account = CompleteMicrosoft((*parsed).value("access_token", ""), (*parsed).value("refresh_token", ""),
-                                                 flow->clientId);
+                auto account = CompleteMicrosoft(msAccessToken, JsonString(*parsed, "refresh_token"), flow->clientId);
                 {
                     std::lock_guard<std::mutex> lock(flow->mutex);
                     flow->account = account;
@@ -389,8 +421,9 @@ void Accounts::PollMicrosoft(std::shared_ptr<Flow> flow) {
             }
             return;
         }
-        std::string error = parsed ? (*parsed).value("error", "") : "";
-        std::string desc = parsed ? (*parsed).value("error_description", "") : (res.error.empty() ? "HTTP " + std::to_string(res.status) : res.error);
+        std::string error = parsed ? JsonString(*parsed, "error") : "";
+        std::string desc = parsed ? JsonString(*parsed, "error_description")
+                                  : (res.error.empty() ? "HTTP " + std::to_string(res.status) : res.error);
         if (error == "authorization_pending") {
             if (NowMs() > deadline) {
                 FinishFlow(flow, "expired", "设备代码已过期，请重新开始微软登录");
@@ -520,7 +553,8 @@ void Accounts::PollMicrosoftCode(std::shared_ptr<Flow> flow) {
                            "&grant_type=authorization_code&code_verifier=" + UrlEncode(flow->codeVerifier);
         auto res = HttpPostForm(tokenEndpoint, form);
         auto parsed = TryParseJson(res.body);
-        if (!res.ok() || !parsed || !parsed->contains("access_token")) {
+        std::string msAccessToken = parsed ? JsonString(*parsed, "access_token") : "";
+        if (!res.ok() || !parsed || msAccessToken.empty()) {
             std::string error = parsed ? ExtractOidcError(*parsed, &res)
                                        : (res.error.empty() ? "HTTP " + std::to_string(res.status) : res.error);
             cleanup();
@@ -528,8 +562,7 @@ void Accounts::PollMicrosoftCode(std::shared_ptr<Flow> flow) {
             return;
         }
         try {
-            auto account = CompleteMicrosoft((*parsed).value("access_token", ""), (*parsed).value("refresh_token", ""),
-                                             flow->clientId);
+            auto account = CompleteMicrosoft(msAccessToken, JsonString(*parsed, "refresh_token"), flow->clientId);
             {
                 std::lock_guard<std::mutex> lock(flow->mutex);
                 flow->account = account;
@@ -551,20 +584,18 @@ Json Accounts::CompleteMicrosoft(const std::string& msAccessToken, const std::st
                  {"RelyingParty", "http://auth.xboxlive.com"}, {"TokenType", "JWT"}};
     auto xblRes = HttpPostJson("https://user.auth.xboxlive.com/user/authenticate", xblBody.dump());
     auto xbl = TryParseJson(xblRes.body);
-    if (!xblRes.ok() || !xbl || !xbl->contains("Token"))
+    std::string xblToken = xbl ? JsonString(*xbl, "Token") : "";
+    if (!xblRes.ok() || !xbl || xblToken.empty())
         throw AppError("XBOX_AUTH_FAILED", "Xbox Live 用户认证失败：" + (xbl ? ExtractOidcError(*xbl, &xblRes) : xblRes.error));
-    std::string xblToken = (*xbl).value("Token", "");
-    std::string uhs;
-    if (xbl->contains("DisplayClaims") && (*xbl)["DisplayClaims"].contains("xui") &&
-        (*xbl)["DisplayClaims"]["xui"].is_array() && !(*xbl)["DisplayClaims"]["xui"].empty())
-        uhs = (*xbl)["DisplayClaims"]["xui"][0].value("uhs", "");
+    std::string uhs = XblDisplayClaimUhs(*xbl);
 
     // 2. XSTS authorization.
     Json xstsBody{{"Properties", {{"SandboxId", "RETAIL"}, {"UserTokens", Json::array({xblToken})}}},
                   {"RelyingParty", "rp://api.minecraftservices.com/"}, {"TokenType", "JWT"}};
     auto xstsRes = HttpPostJson("https://xsts.auth.xboxlive.com/xsts/authorize", xstsBody.dump());
     auto xsts = TryParseJson(xstsRes.body);
-    if (!xstsRes.ok() || !xsts || !xsts->contains("Token")) {
+    std::string xstsToken = xsts ? JsonString(*xsts, "Token") : "";
+    if (!xstsRes.ok() || !xsts || xstsToken.empty()) {
         long long xerr = 0;
         if (xsts && xsts->contains("XErr") && (*xsts)["XErr"].is_number()) xerr = (*xsts)["XErr"].get<long long>();
         std::string message;
@@ -575,22 +606,18 @@ Json Accounts::CompleteMicrosoft(const std::string& msAccessToken, const std::st
         else message = "Xbox XSTS 认证失败：" + (xsts ? ExtractOidcError(*xsts, &xstsRes) : xstsRes.error);
         throw AppError("XSTS_AUTH_FAILED", message, {{"xerr", xerr}});
     }
-    std::string xstsToken = (*xsts).value("Token", "");
-    if (xsts->contains("DisplayClaims") && (*xsts)["DisplayClaims"].contains("xui") &&
-        (*xsts)["DisplayClaims"]["xui"].is_array() && !(*xsts)["DisplayClaims"]["xui"].empty()) {
-        auto u = (*xsts)["DisplayClaims"]["xui"][0].value("uhs", "");
-        if (!u.empty()) uhs = u;
-    }
+    auto xstsUhs = XblDisplayClaimUhs(*xsts);
+    if (!xstsUhs.empty()) uhs = xstsUhs;
 
     // 3. Minecraft services login.
     Json mcBody{{"identityToken", "XBL3.0 x=" + uhs + ";" + xstsToken}};
     auto mcRes = HttpPostJson("https://api.minecraftservices.com/authentication/login_with_xbox", mcBody.dump());
     auto mc = TryParseJson(mcRes.body);
-    if (!mcRes.ok() || !mc || !mc->contains("access_token"))
+    std::string mcAccess = mc ? JsonString(*mc, "access_token") : "";
+    if (!mcRes.ok() || !mc || mcAccess.empty())
         throw AppError("MINECRAFT_AUTH_FAILED", "Minecraft 服务认证失败：" + (mc ? ExtractOidcError(*mc, &mcRes) : mcRes.error));
-    std::string mcAccess = (*mc).value("access_token", "");
-    int64_t expiresIn = (*mc).value("expires_in", (int64_t)86400);
-    std::string mcUser = (*mc).value("username", "");
+    int64_t expiresIn = JsonInt(*mc, "expires_in", (int64_t)86400);
+    std::string mcUser = JsonString(*mc, "username");
 
     // 4. Entitlements: a Microsoft account must own Java Edition.
     auto ent = HttpGet("https://api.minecraftservices.com/entitlements/mcstore", {{"Authorization", "Bearer " + mcAccess}});
@@ -603,20 +630,21 @@ Json Accounts::CompleteMicrosoft(const std::string& msAccessToken, const std::st
     // 5. Profile.
     auto profileRes = HttpGet("https://api.minecraftservices.com/minecraft/profile", {{"Authorization", "Bearer " + mcAccess}});
     auto profile = TryParseJson(profileRes.body);
-    if (!profileRes.ok() || !profile || !profile->contains("id"))
+    std::string profileId = profile ? JsonString(*profile, "id") : "";
+    if (!profileRes.ok() || !profile || profileId.empty())
         throw AppError("PROFILE_FETCH_FAILED", "无法获取 Minecraft 档案：" + (profile ? ExtractOidcError(*profile, &profileRes) : profileRes.error));
-    std::string name = (*profile).value("name", mcUser);
-    std::string uuid = NormalizeUuid((*profile).value("id", ""));
+    std::string name = JsonString(*profile, "name", mcUser);
+    std::string uuid = NormalizeUuid(profileId);
     std::string skinUrl;
     if (profile->contains("skins") && (*profile)["skins"].is_array() && !(*profile)["skins"].empty())
-        skinUrl = (*profile)["skins"][0].value("url", "");
+        skinUrl = JsonString((*profile)["skins"][0], "url");
 
     Json existing;
     if (!existingId.empty()) existing = store_->FindAccount(existingId).value_or(Json());
     Json account{{"id", existingId.empty() ? Store::NewAccountId() : existingId},
                  {"type", "microsoft"}, {"name", name}, {"uuid", uuid}, {"skinUrl", skinUrl},
-                 {"email", existing.value("email", "")}, {"expiresAt", NowMs() + expiresIn * 1000},
-                 {"xuid", existing.value("xuid", "0")}, {"msClientId", clientId},
+                 {"email", JsonString(existing, "email")}, {"expiresAt", NowMs() + expiresIn * 1000},
+                 {"xuid", JsonString(existing, "xuid", "0")}, {"msClientId", clientId},
                  {"createdAt", existing.contains("createdAt") ? existing["createdAt"] : Json(NowIso())},
                  {"lastUsed", NowIso()}, {"status", "ok"}, {"hasToken", true},
                  {"accessTokenEnc", DpapiProtect(mcAccess)}, {"refreshTokenEnc", DpapiProtect(msRefreshToken)}};
@@ -628,18 +656,18 @@ Json Accounts::PrepareForLaunch(const std::string& accountId) {
     auto rawOpt = store_->FindAccount(accountId);
     if (!rawOpt) throw AppError("ACCOUNT_NOT_FOUND", "账户不存在或已被删除");
     Json raw = *rawOpt;
-    std::string type = raw.value("type", "offline");
+    std::string type = JsonString(raw, "type", "offline");
     if (type == "offline") {
-        if (raw.value("name", "").empty()) throw AppError("ACCOUNT_NOT_READY", "离线账户缺少用户名");
+        if (JsonString(raw, "name").empty()) throw AppError("ACCOUNT_NOT_READY", "离线账户缺少用户名");
         Json out = raw;
         out["accessToken"] = "0";
         return out;
     }
     if (type == "microsoft") {
-        int64_t expiresAt = raw.value("expiresAt", (int64_t)0);
+        int64_t expiresAt = JsonInt(raw, "expiresAt", (int64_t)0);
         if (expiresAt <= NowMs() + 300000) {
-            std::string refresh = DpapiUnprotect(raw.value("refreshTokenEnc", ""));
-            std::string clientId = raw.value("msClientId", store_->Settings().value("microsoftClientId", ""));
+            std::string refresh = DpapiUnprotect(JsonString(raw, "refreshTokenEnc"));
+            std::string clientId = JsonString(raw, "msClientId", store_->Settings().value("microsoftClientId", ""));
             if (clientId.empty()) clientId = BuiltInMsClientId();
             bool refreshed = false;
             std::string refreshError;
@@ -648,10 +676,11 @@ Json Accounts::PrepareForLaunch(const std::string& accountId) {
                                    UrlEncode(refresh) + "&scope=" + UrlEncode("XboxLive.signin offline_access");
                 auto res = HttpPostForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", form);
                 auto parsed = TryParseJson(res.body);
-                if (res.ok() && parsed && parsed->contains("access_token")) {
-                    auto updated = CompleteMicrosoft((*parsed).value("access_token", ""),
-                                                     parsed->contains("refresh_token") ? (*parsed).value("refresh_token", refresh) : refresh,
-                                                     clientId, raw.value("id", ""));
+                std::string accessToken = parsed ? JsonString(*parsed, "access_token") : "";
+                if (res.ok() && parsed && !accessToken.empty()) {
+                    std::string newRefresh = JsonString(*parsed, "refresh_token");
+                    if (newRefresh.empty()) newRefresh = refresh;
+                    auto updated = CompleteMicrosoft(accessToken, newRefresh, clientId, JsonString(raw, "id"));
                     raw = updated;
                     refreshed = true;
                 } else {
@@ -665,7 +694,7 @@ Json Accounts::PrepareForLaunch(const std::string& accountId) {
                                                       (refreshError.empty() ? "" : "（" + refreshError + "）"));
             }
         }
-        std::string access = DpapiUnprotect(raw.value("accessTokenEnc", ""));
+        std::string access = DpapiUnprotect(JsonString(raw, "accessTokenEnc"));
         if (access.empty()) {
             raw["status"] = "needsLogin";
             store_->AddAccount(raw, false);
@@ -673,8 +702,8 @@ Json Accounts::PrepareForLaunch(const std::string& accountId) {
         }
         Json out = raw;
         out["accessToken"] = access;
-        out["xuid"] = raw.value("xuid", "0");
-        out["clientId"] = raw.value("msClientId", store_->Settings().value("microsoftClientId", ""));
+        out["xuid"] = JsonString(raw, "xuid", "0");
+        out["clientId"] = JsonString(raw, "msClientId", store_->Settings().value("microsoftClientId", ""));
         if (out["clientId"].get<std::string>().empty()) out["clientId"] = BuiltInMsClientId();
         return out;
     }
@@ -790,7 +819,7 @@ bool Accounts::EnsureAuthlibInjector() {
 
 Json Accounts::LoadAuthlibMetadata(const std::string& server, const std::string& clientIdOverride, Json& oidcMeta,
                                    Json& apiMeta, std::string& serverName) {
-    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.1.1"}}, 25000);
+    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.1.2"}}, 25000);
     auto parsedApi = TryParseJson(apiRes.body);
     if (!apiRes.ok() || !parsedApi || !parsedApi->is_object())
         throw AppError("YGG_SERVER_UNREACHABLE", "无法访问验证服务器或它不是有效的 authlib-injector API：" + server);

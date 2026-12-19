@@ -124,7 +124,7 @@
 | yggdrasil | POST `/authserver/authenticate`，支持多角色选择；`/authserver/refresh` 校验续期 | DPAPI 加密 access/client token、profiles、selectedProfileId | refresh 成功后以所选角色 UUID / 名称启动 |
 | yggdrasil_connect | authlib-injector API 元数据 → OIDC discovery → device authorization → token → ID Token claims | DPAPI 加密 access/refresh token、expiresAt、tokenEndpoint、clientId、selectedProfileId | 到期前 5 分钟 refresh_token grant |
 
-内置 PCL CE 公共 Client ID 的 Azure 应用注册不支持 `http://localhost` 回环重定向 URI，因此不能用于浏览器授权码流程，默认必须走设备码；`MsStart` 对内置 Client ID 的 oauth 请求会自动回退到 device（v1.1.1）。自有的授权码流程中 `state` 必须随机生成并原样返回，PKCE `code_verifier` 只保存在本次 Flow 内存中；拒绝 / 过期 / state 不匹配均结束流程并写入事件。Microsoft 默认使用 PCL CE 同款的公共 OAuth Client ID（可用 `HBC_MS_CLIENT_ID` 覆盖），LittleSkin Yggdrasil Connect 默认使用 PCL CE 内置的 `1514`；两者都无需用户申请或填写。微软错误码 `XErr` 映射为中文说明（无 Xbox 档案、未成年家庭组、地区限制等）；授权被拒绝、设备码过期、轮询 `slow_down` 均处理状态并写入事件。
+内置 PCL CE 公共 Client ID 的 Azure 应用注册不支持 `http://localhost` 回环重定向 URI，因此不能用于浏览器授权码流程，默认必须走设备码；`MsStart` 对内置 Client ID 的 oauth 请求会自动回退到 device（v1.1.1）。v1.1.2 将 Microsoft 登录链路的 JSON 读取全部改为 `JsonString` / `JsonInt` / `XblDisplayClaimUhs`：`refresh_token`、`expires_in`、`Token`、`DisplayClaims.xui`、`skins[0]` 等为显式 null 或缺失时返回默认值 / 明确错误，不再触发 nlohmann `type_error.306`。自有的授权码流程中 `state` 必须随机生成并原样返回，PKCE `code_verifier` 只保存在本次 Flow 内存中；拒绝 / 过期 / state 不匹配均结束流程并写入事件。Microsoft 默认使用 PCL CE 同款的公共 OAuth Client ID（可用 `HBC_MS_CLIENT_ID` 覆盖），LittleSkin Yggdrasil Connect 默认使用 PCL CE 内置的 `1514`；两者都无需用户申请或填写。微软错误码 `XErr` 映射为中文说明（无 Xbox 档案、未成年家庭组、地区限制等）；授权被拒绝、设备码过期、轮询 `slow_down` 均处理状态并写入事件。
 
 ## 7. 模组与关系图
 
