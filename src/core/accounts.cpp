@@ -829,7 +829,7 @@ bool Accounts::EnsureAuthlibInjector() {
 
 Json Accounts::LoadAuthlibMetadata(const std::string& server, const std::string& clientIdOverride, Json& oidcMeta,
                                    Json& apiMeta, std::string& serverName) {
-    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.3.0"}}, 25000);
+    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.4.0"}}, 25000);
     auto parsedApi = TryParseJson(apiRes.body);
     if (!apiRes.ok() || !parsedApi || !parsedApi->is_object())
         throw AppError("YGG_SERVER_UNREACHABLE", "无法访问验证服务器或它不是有效的 authlib-injector API：" + server);

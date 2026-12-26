@@ -4,10 +4,38 @@
   align-items: start;
   gap: var(--gap);
 }
-.srv-grid > *, .srv-stack, .srv-form, .srv-row > div { min-width: 0; }
+.srv-grid > *, .srv-stack, .srv-form, .srv-row > div, [data-srv-creation], .srv-form > * { min-width: 0; }
 .srv-stack, .srv-form { display: grid; gap: var(--gap); }
 .srv-form { gap: 13px; margin: 0; padding: 0; border: none; }
 .srv-form .input, .srv-form .select { width: 100%; min-width: 0; }
+.srv-tabs, .srv-engines, .srv-source {
+  display: flex; gap: 4px; background: var(--field-bg); border-radius: var(--r-sm); padding: 4px;
+}
+.srv-tabs button, .srv-engines button, .srv-source button {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 6px; flex: 1 1 0; min-width: 0; padding: 9px 4px; border-radius: var(--r-xs);
+  background: transparent; border: 1px solid transparent; color: var(--text-2);
+  font-size: 12px; font-weight: 600; transition: background .16s, color .16s, border-color .16s;
+}
+.srv-tabs button:hover, .srv-engines button:hover, .srv-source button:hover { color: var(--text); background: var(--hover); }
+.srv-tabs button[aria-pressed=true], .srv-engines button[aria-pressed=true], .srv-source button[aria-pressed=true] {
+  color: var(--text); background: var(--accent-soft); border-color: var(--accent-line); box-shadow: var(--inner-hi);
+}
+.srv-tabs button[aria-pressed=true] .ico, .srv-source button[aria-pressed=true] .ico { color: var(--accent); }
+.srv-kinds button { flex-direction: column; padding: 11px 0; overflow-wrap: anywhere; }
+.srv-kinds .ico { width: 21px; height: 21px; }
+.srv-options {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; padding: 12px;
+  background: linear-gradient(125deg, var(--accent-soft), var(--surface-soft) 78%);
+  border: 1px solid var(--accent-line); border-radius: var(--r-sm);
+}
+.srv-options .badge { justify-self: start; }
+.srv-options .srv-notice { margin: 0; }
+.srv-options .srv-file { user-select: text; font-family: var(--mono); }
+.srv-options .srv-engines { flex-wrap: wrap; }
+.srv-engines button { flex: auto; padding: 5px 7px; }
+.srv-source button { padding: 6px 3px; }
+.srv-source .ico { width: 15px; height: 15px; }
 .srv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .srv-network { display: flex; gap: 6px; padding: 4px; background: var(--field-bg); border-radius: var(--r-sm); }
 .srv-network label { flex: 1; justify-content: center; padding: 9px 6px; border: 1px solid transparent; border-radius: var(--r-xs); }
@@ -20,11 +48,19 @@
 .srv-row:last-child { border-bottom: none; padding-bottom: 0; }
 .srv-row .srv-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--surface-soft); border: 1px solid var(--border); color: var(--text-2); }
 .srv-row.active .srv-mark { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
-.srv-row h3 { font-size: 14px; overflow-wrap: anywhere; }
-.srv-row .srv-info { flex: 1 1 172px; }
+.srv-row .srv-info {
+  display: grid; grid-template-columns: 40px minmax(0,1fr); align-items: center; gap: 12px;
+  flex: 1 1 224px; min-width: 0; text-align: left; background: none; border: 0; padding: 0;
+}
+.srv-info strong { font-size: 14px; overflow-wrap: anywhere; }
+.srv-info:hover strong { color: var(--accent); }
+.srv-info .srv-notice { display: block; }
+.srv-info .srv-notice b { color: var(--text); }
+.srv-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .srv-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.srv-console { overflow: hidden; }
-.srv-console pre { font: 12px/1.65 var(--mono); color: #c2dfdf; background: #09141eda; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px; margin: 14px 0 0; height: clamp(190px, 31vh, 420px); overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.srv-console { overflow: hidden; min-width: 0; }
+.srv-console .srv-tabs { margin: 14px 0; }
+.srv-console [data-srv-log] { font: 12px/1.65 var(--mono); color: #c2dfdf; background: #09141eda; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px; margin: 0; height: clamp(190px, 31vh, 420px); overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .srv-empty { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 32px 12px; }
 .srv-empty > .ico { width: 44px; height: 44px; color: var(--text-2); }
 .srv-grid [hidden] { display: none; }

@@ -1,5 +1,11 @@
 # Hite Birth Craft Launcher — WebView ⇄ C++ 桥接契约
 
+### 1.4 开服扩展
+
+- `servers.create` 增加 `engine`（默认 `vanilla`）、第三方必填 `coreAccepted:true`。`paper/purpur/fabric/arclight` 可选 `jarPath`；`mohist/banner` 必填；`forge/neoforge` 仅支持自动安装。列表增加 `engine/build`。本地文件必须来自当前会话的 `dialog.openFile {kind:'serverJar'}`，不接受任意命令。
+- `servers.properties {id}` → `{fields,values,revision}`；停服后传入 `{id,revision,changes:{属性名:'字符串值'}}` 保存，版本不一致返回 `SERVER_PROPERTIES_CONFLICT`。服务端绑定和端口从服务端记录取得。
+- `servers.frp {id,action:'status'|'stop'}` 或 `{id,action:'start',frpcPath,host,serverPort,remotePort,token}` → `{running,address,exitCode?}`。`frpcPath` 必须来自 `dialog.openFile {kind:'frpc'}`；禁止记录请求正文，运行状态不代表外网可达。
+
 ### 1.3 新增接口
 
 - `servers.create {name,version,port,maxRamMb,javaPath,lan,eulaAccepted,privacyAccepted}` → `{taskId}`。两项确认均须为 `true`，创建后自动启动。默认 `port=25565`、`lan=false`。

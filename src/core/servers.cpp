@@ -3,6 +3,11 @@
 #include "crypto.hpp"
 #include "http.hpp"
 #include "java.hpp"
+#include "archive.hpp"
+#include "server_engines.hpp"
+#include "forge_server.hpp"
+#include "server_properties.hpp"
+#include "frp.hpp"
 
 #include <shellapi.h>
 
@@ -18,6 +23,15 @@ constexpr auto kManifest = "https://piston-meta.mojang.com/mc/game/version_manif
 constexpr size_t kLogLimit = 800;
 constexpr size_t kLineBytes = 1600;
 constexpr int kMaxJarBytes = 512 * 1024 * 1024;
+
+bool ForgeFamily(const std::string& engine) { return engine == "forge" || engine == "neoforge"; }
+
+void CheckEngine(const std::string& engine) {
+    static constexpr std::string_view known[] = {"vanilla", "paper", "purpur", "fabric", "forge", "neoforge",
+                                                 "arclight", "mohist", "banner"};
+    if (std::find(std::begin(known), std::end(known), engine) == std::end(known))
+        throw AppError("INVALID_ENGINE", "不支持的服务端核心");
+}
 
 struct CloseWinHandle {
     void operator()(HANDLE h) const { CloseHandle(h); }
@@ -48,6 +62,21 @@ bool PlainPath(const fs::path& path, bool directory) {
 
 bool ServerDirectory(const fs::path& dir) {
     return IsUuid(PathUtf8(dir.filename())) && PlainPath(dir.parent_path(), true) && PlainPath(dir, true);
+}
+
+void ImportCore(const fs::path& source, const fs::path& target, TaskContext& ctx) {
+    if (!source.is_absolute() || source.root_name().native().size() != 2 || !PlainPath(source, false) ||
+        !IEquals(PathUtf8(source.extension()), ".jar") || !FileSize(source) || FileSize(source) > kMaxJarBytes)
+        throw AppError("INVALID_FILE", "请选择不超过 512 MiB 的本地可执行 JAR");
+    ctx.SetDetail("检查本地核心的程序入口");
+    if (!CopyFileTo(source, target)) throw AppError("IO_ERROR", "无法复制服务端核心");
+    ZipReader zip;
+    if (!zip.OpenFile(target)) throw AppError("INVALID_FILE", "无法读取所选 JAR");
+    auto manifest = ToLower(zip.ReadText("META-INF/MANIFEST.MF", 1024 * 1024).value_or(""));
+    auto pos = ("\n" + manifest).find("\nmain-class: ");
+    if (pos == std::string::npos || manifest.substr(pos, manifest.find_first_of("\r\n", pos) - pos).find("installer") != std::string::npos)
+        throw AppError("INVALID_FILE", "需要独立可运行的服务端 JAR，不能使用安装器或普通模组");
+    ctx.ThrowIfCancelled();
 }
 
 std::string TextField(const Json& j, const char* key) {
@@ -171,8 +200,14 @@ void MakePipe(Handle& readEnd, Handle& writeEnd, bool childReads) {
 } // namespace
 
 struct ServerManager::Server {
+    explicit Server(FrpManager& tunnels) : frp(tunnels) {}
+    FrpManager& frp;
     fs::path dir;
     std::string id, name, version, javaPath, sha1;
+    std::string engine = "vanilla", build;
+    fs::path EntryPoint() const {
+        return ForgeFamily(engine) ? ForgeServerArgs(dir, engine, build) : dir / L"server.jar";
+    }
     int javaMajor = 0, maxRamMb = 2048, port = 25565;
     uint64_t jarSize = 0;
     bool lan = false;
@@ -188,6 +223,8 @@ struct ServerManager::Server {
     std::jthread reader;
 
     void Configure(const Json& j) {
+        engine = j.value("engine", "vanilla");
+        CheckEngine(engine);
         name = Trim(TextField(j, "name"));
         version = TextField(j, "version");
         javaPath = TextField(j, "javaPath");
@@ -210,6 +247,7 @@ struct ServerManager::Server {
 
     Json Metadata() const {
         return {{"id", id}, {"name", name}, {"version", version}, {"javaPath", javaPath},
+                {"engine", engine}, {"build", build},
                 {"javaMajor", javaMajor}, {"maxRamMb", maxRamMb}, {"lan", lan}, {"port", port},
                 {"sha1", sha1}, {"jarSize", jarSize}};
     }
@@ -217,7 +255,8 @@ struct ServerManager::Server {
     void WriteNetworkSettings(bool initial) const {
         const auto path = dir / L"server.properties";
         const auto settings = std::string("server-ip=") + (lan ? "" : "127.0.0.1") +
-                              "\nonline-mode=true\nserver-port=" + std::to_string(port) + "\n";
+                              "\nonline-mode=true\nserver-port=" + std::to_string(port) +
+                              "\nenable-rcon=false\nenable-query=false\nmanagement-server-enabled=false\nenable-jmx-monitoring=false\n";
         std::string content;
         if (!initial) {
             if (!PlainPath(path, false) || FileSize(path) > 1024 * 1024)
@@ -284,6 +323,7 @@ struct ServerManager::Server {
         std::lock_guard lock(state);
         status = status == "stopping" ? "stopped" : "exited";
         pid = 0;
+        try { frp.Stop(id); } catch (...) {}
     }
 
     void Spawn(const std::string& java) {
@@ -297,8 +337,11 @@ struct ServerManager::Server {
         si.hStdInput = childIn.get();
         si.hStdOutput = si.hStdError = childOut.get();
         PROCESS_INFORMATION pi{};
-        auto cmd = Wide(JoinWindowsArgs({java, "-Xms512M", "-Xmx" + std::to_string(maxRamMb) + "M",
-                                         "-Dfile.encoding=UTF-8", "-jar", "server.jar", "nogui"}));
+        std::vector<std::string> args{java, "-Xms512M", "-Xmx" + std::to_string(maxRamMb) + "M", "-Dfile.encoding=UTF-8"};
+        if (ForgeFamily(engine)) args.push_back("@" + PathUtf8(EntryPoint().lexically_relative(dir)));
+        else args.insert(args.end(), {"-jar", "server.jar"});
+        args.push_back("nogui");
+        auto cmd = Wide(JoinWindowsArgs(args));
         auto exe = Wide(java);
         std::lock_guard lock(state);
         // Allocate the reader before CreateProcess so thread creation failure
@@ -330,7 +373,7 @@ struct ServerManager::Server {
     }
 };
 
-ServerManager::ServerManager(fs::path dataDir) : root_(std::move(dataDir) / L"servers") {
+ServerManager::ServerManager(fs::path dataDir) : root_(dataDir / L"servers"), frp_(std::make_unique<FrpManager>(dataDir)) {
     if (EnsureDir(root_) && PlainPath(root_, true)) Load();
 }
 
@@ -338,6 +381,7 @@ ServerManager::~ServerManager() {
     // Give all worlds the same grace period rather than waiting per server.
     for (auto& [id, s] : servers_) {
         std::lock_guard lock(s->operation);
+        try { frp_->Stop(id); } catch (...) {}
         try { s->RequestStop(); } catch (...) {}
     }
     const auto deadline = GetTickCount64() + 30000;
@@ -366,14 +410,15 @@ void ServerManager::Load() {
             if (!text) continue;
             auto j = Json::parse(*text, nullptr, false);
             if (!j.is_object() || TextField(j, "id") != PathUtf8(dir.filename())) continue;
-            auto s = std::make_shared<Server>();
+            auto s = std::make_shared<Server>(*frp_);
             s->Configure(j);
+            s->build = TextField(j, "build");
             s->id = TextField(j, "id");
             s->dir = dir;
             s->javaMajor = Number(j, "javaMajor", 8, 99);
             s->jarSize = Number(j, "jarSize", 1, kMaxJarBytes);
             s->sha1 = TextField(j, "sha1");
-            if (!IsSha1(s->sha1) || !PlainPath(dir / L"server.jar", false) ||
+            if (!IsSha1(s->sha1) || !PlainPath(s->EntryPoint(), false) ||
                 !PlainPath(dir / L"eula.txt", false) || !PlainPath(dir / L"server.properties", false)) continue;
             servers_.emplace(s->id, s);
         } catch (const std::exception&) {
@@ -393,6 +438,7 @@ std::shared_ptr<ServerManager::Server> ServerManager::Find(const std::string& id
 Json ServerManager::Describe(const std::shared_ptr<Server>& s) {
     std::lock_guard lock(s->state);
     return {{"id", s->id}, {"name", s->name}, {"version", s->version}, {"status", s->status},
+            {"engine", s->engine}, {"build", s->build},
             {"host", s->lan ? "0.0.0.0" : "127.0.0.1"}, {"lan", s->lan}, {"port", s->port},
             {"directory", PathUtf8(s->dir)}, {"logCount", s->logBase + s->logs.size()},
             {"pid", s->pid}, {"javaMajor", s->javaMajor}, {"maxRamMb", s->maxRamMb}, {"autoStart", true}};
@@ -412,8 +458,15 @@ Json ServerManager::Create(const Json& input, TaskContext& ctx) {
     };
     if (!agreed("eulaAccepted") || !agreed("privacyAccepted"))
         throw AppError("CONSENT_REQUIRED", "下载服务端前必须分别明确同意 Minecraft EULA 与隐私说明");
-    auto s = std::make_shared<Server>();
+    auto s = std::make_shared<Server>(*frp_);
     s->Configure(input);
+    if (s->engine != "vanilla" && !agreed("coreAccepted"))
+        throw AppError("CONSENT_REQUIRED", "请确认第三方核心许可并信任该程序后再安装");
+    const auto localJar = TextField(input, "jarPath");
+    if (!localJar.empty() && (s->engine == "vanilla" || ForgeFamily(s->engine)))
+        throw AppError("INVALID_ENGINE", "该核心仅支持官方自动安装");
+    if (localJar.empty() && (s->engine == "mohist" || s->engine == "banner"))
+        throw AppError("INVALID_FILE", "该核心需要选择可信的本地可运行 JAR");
     auto release = ResolveRelease(s->version, ctx);
     ctx.SetDetail("匹配 Java " + std::to_string(release.major));
     s->javaMajor = release.major;
@@ -427,7 +480,30 @@ Json ServerManager::Create(const Json& input, TaskContext& ctx) {
     if (!IsUuid(s->id) || !PlainPath(root_, true) || !fs::create_directory(s->dir, ec))
         throw AppError("IO_ERROR", "无法创建独立服务端目录");
     try {
-        DownloadJar(s->dir / L"server.jar", release, ctx);
+        auto jar = s->dir / L"server.jar";
+        if (s->engine == "vanilla") {
+            DownloadJar(jar, release, ctx);
+        } else {
+            if (!localJar.empty()) {
+                ImportCore(U8Path(localJar), jar, ctx);
+                auto expected = TextField(input, "selectedSha256");
+                if (expected.size() != 64 || Sha256File(jar) != expected)
+                    throw AppError("INVALID_FILE", "本地 JAR 已变更，请重新选择");
+                s->build = "local";
+            } else if (ForgeFamily(s->engine)) {
+                s->build = InstallForgeServer(s->engine, s->version, s->dir, s->javaPath, ctx);
+            } else {
+                auto installed = InstallServerEngine(s->engine, s->version, jar, ctx);
+                s->build = installed.build;
+                if (installed.sha1 != Sha1File(jar)) throw AppError("SERVER_INVALID", "服务端文件校验失败");
+            }
+            auto entry = s->EntryPoint();
+            if (!PlainPath(entry, false) || !FileSize(entry) || FileSize(entry) > kMaxJarBytes)
+                throw AppError("SERVER_INVALID", "无效的服务端启动文件");
+            s->jarSize = FileSize(entry);
+            s->sha1 = Sha1File(entry);
+            if (!IsSha1(s->sha1)) throw AppError("SERVER_INVALID", "无法校验启动文件");
+        }
         ctx.ThrowIfCancelled();
         s->WriteNetworkSettings(true);
         if (!WriteTextAtomic(s->dir / L"eula.txt", "eula=true\n") ||
@@ -440,7 +516,7 @@ Json ServerManager::Create(const Json& input, TaskContext& ctx) {
         if (ServerDirectory(s->dir)) RemoveTreeQuiet(s->dir);
         throw;
     }
-    ctx.SetDetail("启动原版服务端");
+    ctx.SetDetail("启动服务端 · " + s->engine);
     return StartServer(s, &ctx);
 }
 
@@ -453,7 +529,8 @@ Json ServerManager::StartServer(const std::shared_ptr<Server>& s, TaskContext* c
     if (s->process && WaitForSingleObject(s->process.get(), 0) == WAIT_TIMEOUT) return Describe(s);
     if (s->reader.joinable()) s->reader.join();
     s->process.reset();
-    auto jar = s->dir / L"server.jar";
+    frp_->Stop(s->id);
+    auto jar = s->EntryPoint();
     if (!ServerDirectory(s->dir) || !PlainPath(jar, false) || !PlainPath(s->dir / L"eula.txt", false) ||
         !PlainPath(s->dir / L"server.properties", false) || FileSize(jar) != s->jarSize || Sha1File(jar) != s->sha1)
         throw AppError("SERVER_INVALID", "服务端目录、配置或官方文件校验失败");
@@ -468,8 +545,32 @@ Json ServerManager::StartServer(const std::shared_ptr<Server>& s, TaskContext* c
 Json ServerManager::Stop(const std::string& id) {
     auto s = Find(id);
     std::lock_guard operation(s->operation);
+    frp_->Stop(id);
     s->RequestStop(); // Asynchronous: keep draining logs while the world is saved.
     return Describe(s);
+}
+
+Json ServerManager::Properties(const Json& input) {
+    auto s = Find(TextField(input, "id"));
+    std::lock_guard operation(s->operation);
+    if (!ServerDirectory(s->dir) || !PlainPath(s->dir / L"server.properties", false))
+        throw AppError("INVALID_PATH", "配置文件路径无效");
+    if (input.contains("changes") && s->process && WaitForSingleObject(s->process.get(), 0) != WAIT_OBJECT_0)
+        throw AppError("SERVER_RUNNING", "请先停止服务器并等待保存完成，再修改配置");
+    Json params = input;
+    params["port"] = s->port;
+    params["lan"] = s->lan;
+    return ServerProperties(s->dir, params);
+}
+
+Json ServerManager::Tunnel(const Json& input) {
+    auto s = Find(TextField(input, "id"));
+    std::lock_guard operation(s->operation);
+    std::lock_guard lock(s->state);
+    if (TextField(input, "action") == "start" &&
+        (s->status != "running" || !s->pid || WaitForSingleObject(s->process.get(), 0) != WAIT_TIMEOUT))
+        throw AppError("SERVER_NOT_READY", "服务器尚未就绪，不能开启公网映射");
+    return frp_->Call(s->id, s->port, input, s->pid);
 }
 
 Json ServerManager::Logs(const std::string& id, size_t after) {

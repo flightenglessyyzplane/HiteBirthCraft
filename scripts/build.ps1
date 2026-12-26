@@ -10,7 +10,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $build = Join-Path $root "build"
 $distRoot = Join-Path $root "dist"
 $dist = Join-Path $distRoot "HiteBirthCraft"
-$version = "1.3.0"
+$version = "1.4.0"
 $zipPath = Join-Path $distRoot "HiteBirthCraft-$version-win64.zip"
 
 if (-not $MsysRoot) {
@@ -79,11 +79,11 @@ if (-not $SkipTests) {
 }
 
 Write-Host "== Staging release ==" -ForegroundColor Cyan
-if (Test-Path $distRoot) {
-    # distRoot is always <repo>/dist; remove only that known directory.
-    $resolvedDistRoot = (Resolve-Path $distRoot).Path
-    if ($resolvedDistRoot -ne (Join-Path (Resolve-Path $root).Path "dist")) { throw "Refusing to clean unexpected dist path" }
-    Remove-Item -LiteralPath $distRoot -Recurse -Force
+if (Test-Path $dist) {
+    # Keep older archives and other files outside the staging directory.
+    if ((Resolve-Path $dist).Path -ne (Join-Path $root "dist\HiteBirthCraft") -or
+        (Get-Item -LiteralPath $dist).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw "Refusing to clean unexpected dist path" }
+    Remove-Item -LiteralPath $dist -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item -LiteralPath (Join-Path $build "HiteBirthCraft.exe") -Destination (Join-Path $dist "HiteBirthCraft.exe") -Force
@@ -91,9 +91,10 @@ Copy-Item -LiteralPath (Join-Path $root "docs") -Destination (Join-Path $dist "d
 foreach ($file in @("README.md", "CHANGELOG.md", "LICENSE", "NOTICE.md")) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $dist $file) -Force
 }
-$gallery = Join-Path $dist "web\assets\backgrounds"
-New-Item -ItemType Directory -Force -Path $gallery | Out-Null
-Copy-Item -Path (Join-Path $root "web\assets\backgrounds\voxel-*.svg") -Destination $gallery
+if ($node) {
+    & $node.Source (Join-Path $root "tests\embedded-wallpapers.mjs") (Join-Path $dist "HiteBirthCraft.exe")
+    if ($LASTEXITCODE -ne 0) { throw "Embedded wallpaper verification failed" }
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $dist "licenses") | Out-Null
 Copy-Item -LiteralPath (Join-Path $root "third_party\webview2\LICENSE.txt") -Destination (Join-Path $dist "licenses\WebView2-LICENSE.txt") -Force
 

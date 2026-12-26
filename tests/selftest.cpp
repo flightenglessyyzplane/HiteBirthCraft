@@ -10,6 +10,8 @@
 #include "core/mods.hpp"
 #include "core/music_bridge.hpp"
 #include "core/servers.hpp"
+#include "core/server_properties.hpp"
+#include "core/forge_server.hpp"
 #include "core/resources.hpp"
 #include "core/store.hpp"
 #include "core/tasks.hpp"
@@ -225,6 +227,58 @@ int main() {
             catch (const AppError& e) { denied = e.code == "CONSENT_REQUIRED"; }
             Check(denied && servers.List()["servers"].empty(), "Require both confirmations before provisioning");
         }
+        for (const std::string engine : {"paper", "purpur", "fabric", "forge", "neoforge", "arclight", "mohist", "banner"}) {
+            bool rejected = false;
+            try { servers.Create(Json{{"name","test"},{"version","1.21.1"},{"engine",engine},
+                                      {"eulaAccepted",true},{"privacyAccepted",true}}, context); }
+            catch (const AppError& e) { rejected = e.code == "CONSENT_REQUIRED"; }
+            Check(rejected, "Explicit third-party permission: " + engine);
+        }
+        bool invalidBuild = false;
+        try { ForgeServerArgs(root, "forge", "../build"); }
+        catch (const AppError& e) { invalidBuild = e.code == "FORGE_BUILD_INVALID"; }
+        Check(invalidBuild && ForgeServerArgs(root, "neoforge", "21.1.268").filename() == L"win_args.txt",
+              "Validate Forge and NeoForge launch coordinates");
+    }
+    {
+        auto id = GuidString();
+        auto dir = root / "servers" / id;
+        EnsureDir(dir);
+        WriteTextAtomic(dir / "server.jar", "offline-fixture");
+        WriteTextAtomic(dir / "eula.txt", "# no server software");
+        WriteTextAtomic(dir / "server.properties", "# preserve\r\ncustom=keep\r\nrcon.password=not-visible\r\nmotd=old\r\n");
+        Json meta{{"id",id},{"name","fixture"},{"version","1.21.1"},{"port",25572},{"javaMajor",21},
+                  {"jarSize",15},{"sha1",Sha1("offline-fixture")}};
+        WriteTextAtomic(dir / "server.json", meta.dump());
+        ServerManager servers(root);
+        Check(servers.List()["servers"][0]["engine"] == "vanilla", "Migrate v1.3 vanilla metadata");
+        Json request{{"id",id}};
+        auto initial = servers.Properties(request);
+        Check(initial["fields"].size() >= 26 && initial.dump().find("not-visible") == std::string::npos,
+              "Property descriptions without leaking hidden fields");
+        request["revision"] = initial.at("revision");
+        for (auto key : {"online-mode", "server-port", "enable-rcon", "view-distance"}) {
+            request["changes"] = Json{{key,"99999"}};
+            bool denied = false;
+            try { servers.Properties(request); } catch (const AppError& e) { denied = e.code == "INVALID_ARGUMENT"; }
+            Check(denied, std::string("Reject invalid setting: ") + key);
+        }
+        request["changes"] = Json{{"motd", "欢迎\n🌿"}, {"view-distance", "7"}};
+        request["port"] = 4444; request["lan"] = true;
+        servers.Properties(request);
+        auto saved = servers.Properties(Json{{"id", id}});
+        auto text = ReadText(dir / "server.properties").value_or("");
+        Check(saved["values"]["motd"] == "欢迎\n🌿" && saved["values"]["view-distance"] == "7" &&
+              text.find("# preserve\r\ncustom=keep") != std::string::npos && text.find("server-port=25572") != std::string::npos &&
+              text.find("server-ip=127.0.0.1") != std::string::npos, "Preserve unknown options and enforce managed port/address");
+        bool conflict = false;
+        try { servers.Properties(request); } catch (const AppError& e) { conflict = e.code == "SERVER_PROPERTIES_CONFLICT"; }
+        Check(conflict, "Prevent stale configuration overwrite");
+        bool stopped = false;
+        try { servers.Tunnel(Json{{"id",id},{"action","start"}}); }
+        catch (const AppError& e) { stopped = e.code == "SERVER_NOT_READY"; }
+        Check(stopped && !servers.Tunnel(Json{{"id",id},{"action","status"}}).at("running").get<bool>(),
+              "No tunnel for stopped server");
     }
     auto inst = store->CreateInstance("测试实例", "1.21.1", "release", Json{{"type", "fabric"}, {"version", "0.16.0"}}, "🌿", "冒险", true);
     Check(!inst.value("id", "").empty() && fs::exists(store->GameDir(inst.value("id", ""))), "CreateInstance creates isolated game directory");

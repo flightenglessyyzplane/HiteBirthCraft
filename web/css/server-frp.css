@@ -1,0 +1,15 @@
+.frp-panel, .frp-panel fieldset { display: grid; gap: 13px; min-width: 0; }
+.frp-panel fieldset { border: 0; margin: 0; padding: 0; }
+.frp-panel fieldset:disabled { opacity: .65; }
+.frp-panel .card-desc { margin: 0; }
+.frp-client, .frp-route { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+.frp-client span, .frp-route code { overflow-wrap: anywhere; user-select: text; }
+.frp-client span { flex: 1 1 160px; }
+.frp-fields { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(105px, 1fr)); gap: 12px; }
+.frp-panel .field, .frp-panel .input { min-width: 0; }
+.frp-route code { color: var(--text); font: 600 13px var(--mono); }
+.frp-route [data-frp-address] { color: var(--accent); }
+@media (max-width: 1000px) {
+  .frp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .frp-fields .field:first-child { grid-column: 1 / -1; }
+}

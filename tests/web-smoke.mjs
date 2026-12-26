@@ -31,6 +31,17 @@ for (const { code } of LANGS) {
     }
   }
 }
+for (const [kind, engines] of Object.entries({vanilla:['vanilla'],plugins:['paper','purpur'],mods:['fabric','forge','neoforge'],hybrid:['arclight','mohist','banner']})) {
+  PAGES.servers.actions['srv.kind'](ctx, {dataset:{kind}});
+  for (const engine of engines) {
+    PAGES.servers.actions['srv.engine'](ctx, {dataset:{engine}});
+    const html = PAGES.servers.render(ctx);
+    assert.ok(html.includes(`data-kind="${kind}" aria-pressed="true"`));
+    assert.equal(html.includes('data-key="coreAccepted"'), engine !== 'vanilla');
+    assert.equal(html.includes('data-action="srv.jar"'), ['mohist','banner'].includes(engine));
+  }
+}
+console.log('PASS: 4 server categories and 9 engine choices');
 PAGES.appearance.changes['externalMusic.player'](ctx, { value: 'ceru' });
 assert.match(PAGES.appearance.render(ctx), /value="ceru" selected/);
 console.log('PASS: 4 locales, 6 themes, 11 wallpapers, external player selection, server consent and scope');

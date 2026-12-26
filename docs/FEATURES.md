@@ -4,7 +4,8 @@
 
 | 需求 | 主要实现位置 | 状态 / 证据 |
 |---|---|---|
-| 原版开服 | `servers.cpp`、`web/js/pages/servers.js` | **已实现**：本机 / LAN、正式版、任务下载、日志、启停；不含隧道或第三方核心 |
+| 多核心开服 | `servers.cpp`、`server_engines.cpp`、`forge_server.cpp`、`web/js/pages/servers.js` | **已实现**：四类九个入口，七种自动部署，详见[说明](SERVERS.md) |
+| 配置编辑与 FRP | `server_properties.cpp`、`frp.cpp` | **已实现**：26 项、修订冲突检测、自建 TCP 映射。离线测试使用模拟客户端，未验证第三方公网服务 |
 | 个性化扩展 | `appearance.js`、`base.css`、`music_bridge.cpp` | **已实现**：3 款新增主题、4 张方块风景、澜音/洛雪外部协议联动；非内置音源运行时 |
 | C++ 开发、Windows 版、WebView UI | `src/main.cpp`、`src/app*.cpp`、`web/`、`src/platform/smtc.cpp` | **实测**：MinGW GCC 16.2 Release 构建；WebView2 159；10 页面真实 UI 冒烟无异常 |
 | 精美背景、磨砂玻璃、流畅动画、统一视觉 | `web/assets/backgrounds/*.svg`、`web/css/*.css`、`web/js/ui.js` | **实测**：真实截图；7 张原创 SVG + 玻璃变量 + 动效/减少动画；无横向溢出 |

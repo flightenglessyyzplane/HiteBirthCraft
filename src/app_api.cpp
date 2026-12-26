@@ -27,7 +27,7 @@ struct Upload {
 
 namespace {
 
-const char* kAppVersion = "1.3.0";
+const char* kAppVersion = "1.4.0";
 
 std::string JsonString(const Json& obj, const char* key, const std::string& fallback = "") {
     if (!obj.is_object() || !obj.contains(key) || !obj[key].is_string()) return fallback;
@@ -129,6 +129,10 @@ std::wstring BuildDialogFilter(const std::string& kind) {
         add(L"音频文件 (*.mp3;*.wav;*.ogg;*.flac;*.m4a;*.aac)", L"*.mp3;*.wav;*.ogg;*.flac;*.m4a;*.aac");
     } else if (kind == "java") {
         add(L"Java 可执行文件 (java.exe; javaw.exe)", L"java.exe;javaw.exe");
+    } else if (kind == "frpc") {
+        add(L"FRP 客户端 (frpc.exe)", L"frpc.exe");
+    } else if (kind == "serverJar") {
+        add(L"可执行服务端核心 (*.jar)", L"*.jar");
     } else if (kind == "archive") {
         add(L"整合包与压缩包 (*.zip;*.mrpack;*.hbcpack;*.jar)", L"*.zip;*.mrpack;*.hbcpack;*.jar");
     } else if (kind == "report") {
@@ -164,7 +168,8 @@ Json App::OpenDialog(const std::string& kind, bool save, const std::string& defa
     const wchar_t* defExt = L"";
     if (kind == "image") defExt = L"png";
     else if (kind == "audio") defExt = L"mp3";
-    else if (kind == "java") defExt = L"exe";
+    else if (kind == "java" || kind == "frpc") defExt = L"exe";
+    else if (kind == "serverJar") defExt = L"jar";
     else if (kind == "report") defExt = L"md";
     else if (kind == "json") defExt = L"json";
     ofn.lpstrDefExt = defExt;
@@ -618,6 +623,22 @@ Json App::AccountPayload(const Json& account) {
 Json App::HandleCall(const std::string& method, const Json& params) {
     if (method == "app.bootstrap") return BuildBootstrap();
     if (method == "music.bridge") return MusicBridge(params);
+    auto selectedDigest = [&](const std::string& kind, const std::string& path) {
+        std::lock_guard lock(selectionMutex_);
+        auto it = selectedPrograms_.find(kind);
+        if (it == selectedPrograms_.end() || it->second.first != path || path.empty())
+            throw AppError("SELECTION_REQUIRED", "请使用文件选择器重新选择受信任的程序");
+        return it->second.second;
+    };
+    if (method == "servers.properties") return servers_->Properties(params);
+    if (method == "servers.frp") {
+        if (params.value("action", "") == "start") {
+            auto path = params.value("frpcPath", "");
+            if (selectedDigest("frpc", path) != Sha256File(U8Path(path)))
+                throw AppError("SELECTION_REQUIRED", "FRP 程序已变更，请重新确认文件");
+        }
+        return servers_->Tunnel(params);
+    }
     if (method == "servers.list") return servers_->List();
     if (method == "servers.start") return servers_->Start(params.value("id", ""));
     if (method == "servers.stop") return servers_->Stop(params.value("id", ""));
@@ -626,8 +647,11 @@ Json App::HandleCall(const std::string& method, const Json& params) {
     if (method == "servers.create") {
         if (!params.value("eulaAccepted", false) || !params.value("privacyAccepted", false))
             throw AppError("CONSENT_REQUIRED", "请先阅读 EULA 和隐私声明并确认");
-        auto id = tasks_->Start("server", "创建原版服务器 · " + params.value("name", ""),
-            [servers = servers_, params](TaskContext& ctx) { ctx.SetResult(servers->Create(params, ctx)); });
+        Json request = params;
+        const auto local = params.value("jarPath", "");
+        if (!local.empty()) request["selectedSha256"] = selectedDigest("serverJar", local);
+        auto id = tasks_->Start("server", "创建服务器 · " + params.value("name", ""),
+            [servers = servers_, request](TaskContext& ctx) { ctx.SetResult(servers->Create(request, ctx)); });
         return Json{{"taskId", id}};
     }
     if (method == "app.openExternal") {
@@ -695,7 +719,19 @@ Json App::HandleCall(const std::string& method, const Json& params) {
     }
     if (method == "dialog.openFile") {
         std::string kind = params.value("kind", "all");
-        return OpenDialog(kind, false, "");
+        auto choice = OpenDialog(kind, false, "");
+        if ((kind == "frpc" || kind == "serverJar") && !choice.value("cancelled", true)) {
+            auto path = U8Path(choice.value("path", ""));
+            if (!path.is_absolute() || path.root_name().native().size() != 2 ||
+                (kind == "frpc" ? !IEquals(PathUtf8(path.filename()), "frpc.exe") : !IEquals(PathUtf8(path.extension()), ".jar")) ||
+                !FileExists(path) || FileSize(path) > 512ull * 1024 * 1024)
+                throw AppError("INVALID_FILE", "请选择本地有效文件（最大 512 MiB）");
+            auto digest = Sha256File(path);
+            if (digest.size() != 64) throw AppError("INVALID_FILE", "文件读取失败");
+            std::lock_guard lock(selectionMutex_);
+            selectedPrograms_[kind] = {choice.value("path", ""), digest};
+        }
+        return choice;
     }
     if (method == "dialog.saveFile") {
         std::string kind = params.value("kind", "all");

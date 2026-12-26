@@ -11,6 +11,8 @@
 
 namespace hbc {
 
+class FrpManager;
+
 // Vanilla release server lifecycle manager. Call methods from API worker threads;
 // List/Logs are safe to poll concurrently with process output.
 class ServerManager {
@@ -26,10 +28,13 @@ public:
     Json Stop(const std::string& id);
     Json Logs(const std::string& id, size_t after = 0);
     Json OpenFolder(const std::string& id);
+    Json Properties(const Json& input);
+    Json Tunnel(const Json& input);
 
 private:
     struct Server;
     fs::path root_;
+    std::unique_ptr<FrpManager> frp_;
     mutable std::mutex mutex_;
     std::unordered_map<std::string, std::shared_ptr<Server>> servers_;
 

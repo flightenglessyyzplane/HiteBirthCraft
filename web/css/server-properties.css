@@ -1,0 +1,11 @@
+.srv-props { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
+.srv-prop-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.srv-prop-bar strong { font: 600 13px var(--mono); margin-right: auto; }
+.srv-prop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; padding: 0; margin: 0; border: none; min-width: 0; }
+.srv-prop-field { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.srv-prop-field.modified { border-color: var(--accent-line); background: var(--accent-soft); }
+.srv-prop-field code, .srv-prop-field small { font: 11px/1.5 var(--mono); color: var(--text-2); user-select: text; }
+.srv-prop-field .label { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; color: var(--text); }
+.srv-prop-field .input, .srv-prop-field .select { width: 100%; min-width: 0; }
+.srv-prop-field textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
+.srv-prop-error { color: var(--danger, #cf5151); font-size: 13px; line-height: 1.6; }

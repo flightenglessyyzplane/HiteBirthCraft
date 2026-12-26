@@ -69,7 +69,7 @@ node scripts\gen-iids.mjs
 无需构建。入口 `web/index.html`，浏览器不能直接完整运行（需要 `window.chrome.webview` 宿主）；宿主通过虚拟主机 `https://app.hbc.local/` 提供文件。  
 `node scripts/make-web-assets.mjs` 可重新生成 7 张原创背景 SVG 与内置 WAV。它不是构建步骤，仅用于资产再生成。
 
-另有 4 张 `voxel-*.svg` 是独立静态资产，随 Web 目录嵌入。
+另有 4 张 `voxel-*.svg` 作为静态资产随 Web 目录嵌入。构建脚本通过 `tests/embedded-wallpapers.mjs` 按字节检查外观选择器和全部 11 张背景；发布包不需要外置 web 文件夹。首次运行按资源版本释放本机缓存。
 
 ## 微软应用品牌（发行者可选）
 
@@ -86,7 +86,7 @@ dist/
 │  ├─ README.md, CHANGELOG.md, LICENSE
 │  ├─ docs/                  ← 文档与截图
 │  └─ licenses/WebView2-LICENSE.txt
-└─ HiteBirthCraft-1.3.0-win64.zip
+└─ HiteBirthCraft-1.4.0-win64.zip
 ```
 
 GitHub Releases 的主资产是单独下载即可运行的 `HiteBirthCraft.exe`（可附带该 zip 作为带文档的离线包）。测试数据、构建对象、工具链缓存、开发脚本不进入发布包；`dist/` 也不提交到 Git。

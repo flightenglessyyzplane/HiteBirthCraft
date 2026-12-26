@@ -52,6 +52,8 @@ private:
 
     std::shared_ptr<Store> store_;
     std::shared_ptr<ServerManager> servers_;
+    std::mutex selectionMutex_;
+    std::unordered_map<std::string, std::pair<std::string, std::string>> selectedPrograms_;
     std::shared_ptr<TaskManager> tasks_;
     std::shared_ptr<Versions> versions_;
     std::shared_ptr<Mods> mods_;

@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.4.0] - 2026-12-26
+
+- 原版、插件、模组、混合四个选项卡；自动部署 Vanilla、Paper、Purpur、Fabric、Forge、NeoForge 和 Arclight（Forge），支持本地可执行 JAR，含 Mohist、Banner 入口。
+- `server.properties` 快速编辑器：26 项说明、范围校验、停服保存、外部修改冲突检测。保留注释和其他键。
+- 自建 FRP 客户端管理：仅手动映射当前游戏 TCP 端口，检查监听进程，随停服关闭。详见 [FRP 指南](docs/FRP.md)。
+- 发布包不再附带多余的外置壁纸目录，构建验证外观选项及全部 11 张 SVG 内嵌于 EXE。
+
 ## [1.3.0] - 2026-12-26
 
 - 新增 Java 原版正式版服务端创建、任务下载、启停、日志和目录入口。默认仅本机，局域网需手动选择。
@@ -125,6 +132,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.4.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.2...v1.1.3

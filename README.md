@@ -21,14 +21,25 @@
 
 </div>
 
-## v1.3.0 · 一键开服与个性化
+## v1.4.0 · 多核心开服、配置编辑与 FRP
 
-| ![方块晨光](web/assets/backgrounds/voxel-dawn.svg) | ![飞瀑峡谷](web/assets/backgrounds/voxel-falls.svg) | ![松林远山](web/assets/backgrounds/voxel-pines.svg) | ![方块星夜](web/assets/backgrounds/voxel-night.svg) |
+在「一键开服」选择核心类别。原有服务器按原版识别，世界目录不变。阅读[开服和配置教程](docs/SERVERS.md) · [自建 FRP 使用说明](docs/FRP.md)。
+
+| 分类 | 自动部署 | 本地可执行 JAR |
+| --- | --- | --- |
+| 原版 | Mojang Vanilla | — |
+| 插件端 | Paper、Purpur | Paper、Purpur |
+| 模组端 | Fabric、Forge、NeoForge | Fabric |
+| 混合端 | Arclight（Forge） | Arclight、Mohist、Banner |
+
+在服务器列表选择目标，切换「日志 / 配置 / FRP」。停服后可修改 26 个常用属性，每项附有作用和取值说明。开服后可手动开启自建 FRP 映射；启动器不提供公网节点。个性化页面及全部 11 张壁纸已嵌入 EXE，单独复制 EXE 即可使用。
+
+| ![方块晨光](https://raw.githubusercontent.com/flightenglessyyzplane/HiteBirthCraft/v1.4.0/web/assets/backgrounds/voxel-dawn.svg) | ![飞瀑峡谷](https://raw.githubusercontent.com/flightenglessyyzplane/HiteBirthCraft/v1.4.0/web/assets/backgrounds/voxel-falls.svg) | ![松林远山](https://raw.githubusercontent.com/flightenglessyyzplane/HiteBirthCraft/v1.4.0/web/assets/backgrounds/voxel-pines.svg) | ![方块星夜](https://raw.githubusercontent.com/flightenglessyyzplane/HiteBirthCraft/v1.4.0/web/assets/backgrounds/voxel-night.svg) |
 |:---:|:---:|:---:|:---:|
 | 方块晨光 | 飞瀑峡谷 | 松林远山 | 方块星夜 |
 
-1. **一键开服**：选择 Java 版原版正式版、端口和内存，阅读 [EULA](https://www.minecraft.net/eula) 和 [隐私声明](https://privacy.microsoft.com/privacystatement) 并分别确认。启动器从 Mojang 下载并校验服务端，创建后自动启动。等日志出现 `Done` 后使用 `127.0.0.1:端口` 加入。关闭前请先停止服务器并等待保存完成。
-2. **与好友联机**：默认只绑定本机。选择局域网会监听所有网卡，请使用可信网络并检查防火墙；好友使用主机局域网 IP 和端口连接。保持正版验证，不自动映射端口、不提供公网穿透。每个世界保存在数据目录的 `servers/<id>/` 下。
+1. **一键开服**：选择 Java 正式版、端口和内存，阅读 [EULA](https://www.minecraft.net/eula) 和 [隐私声明](https://privacy.microsoft.com/privacystatement) 并分别确认。第三方核心还需单独授权。创建后自动启动，等日志出现 `Done` 后使用 `127.0.0.1:端口` 加入。关闭前请先停止服务器并等待世界保存完成。
+2. **与好友联机**：默认只绑定本机。选择局域网会监听所有网卡，请使用可信网络并检查防火墙；好友使用主机局域网 IP 和端口连接。保持正版验证，不自动映射端口。每个世界保存在数据目录的 `servers/<id>/` 下。
 3. **个性化**：深色、浅色、跟随系统、小清新、赛博朋克、暮樱可与 11 张背景自由组合。外部播放器卡片通过 [洛雪](https://lxmusic.toside.cn/desktop/scheme-url) 和 [澜音](https://github.com/timeshiftsauce/CeruMusic/blob/main/docs/guide/used/scheme-url.md) 的系统协议控制切歌和播放。洛雪可直接搜索，澜音需粘贴关键词。使用已安装播放器中的音源，启动器不导入音源脚本、不转播音频。
 4. **微软授权**：本地对话框和回调页使用 HBC 名称和图标。微软页面采用 [Entra 应用注册品牌](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps)，默认兼容客户端仍显示 PCL CE。发行者可按[构建说明](docs/BUILD.md)指定自有公开应用 ID。
 
@@ -145,7 +156,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 生成 `dist/HiteBirthCraft-1.3.0-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 校验壁纸资源 → 生成 `dist/HiteBirthCraft-1.4.0-win64.zip`。
 
 手动构建：
 
