@@ -21,7 +21,11 @@
 
 </div>
 
-## v1.5.0 · 下载地图与翻译简介
+## v1.5.1 · 首页布局优化
+
+首次使用时，三张引导卡与下方工具区分组排列。实例标签支持自动换行，长名称可悬停查看；工具卡和快捷操作根据侧栏之外的实际可用空间调整列数。可在「个性化」中选择舒适或紧凑密度。
+
+## 下载地图与翻译简介
 
 **地图**：在「资源 → 地图」选择目标实例，搜索「空岛」「跑酷」「解谜」「城市」等关键词，或粘贴 [CurseForge Worlds](https://www.curseforge.com/minecraft/search?class=worlds) 项目链接。确认兼容的游戏版本并安装后，点击任务中心的文件夹按钮查看存档，在游戏的「单人游戏」中打开。不要把地图 ZIP 放进 mods。
 
@@ -164,7 +168,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 校验壁纸资源 → 生成 `dist/HiteBirthCraft-1.5.0-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 校验壁纸资源 → 生成 `dist/HiteBirthCraft-1.5.1-win64.zip`。
 
 手动构建：
 

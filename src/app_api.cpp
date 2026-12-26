@@ -28,7 +28,7 @@ struct Upload {
 
 namespace {
 
-const char* kAppVersion = "1.5.0";
+const char* kAppVersion = "1.5.1";
 
 std::string JsonString(const Json& obj, const char* key, const std::string& fallback = "") {
     if (!obj.is_object() || !obj.contains(key) || !obj[key].is_string()) return fallback;

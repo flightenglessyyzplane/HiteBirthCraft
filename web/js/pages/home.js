@@ -75,12 +75,14 @@ const PAGE = {
     else note = t('home.readyNote', { account: account.name, java: `Java ${java.major || '?'}` });
     const lastExit = state.lastExit && state.lastExit.instanceId === inst.id && state.lastExit.abnormal ? state.lastExit : null;
 
+    const visibleTabs = instances.slice(0, 8);
+    if (!visibleTabs.some(x => x.id === inst.id)) visibleTabs[visibleTabs.length - 1] = inst;
     const hero = `<section class="hero ${installing ? 'creating' : ''}" style="--hero-bg:${U.esc(bgUrl)}">
       <div class="hero-bg" style="background-image:url('${U.esc(bgUrl)}')"></div><div class="hero-veil"></div>
       <div class="hero-inner">
         <div class="hero-top">
           <div class="hero-switch" role="tablist" aria-label="${U.esc(t('home.switchInstance'))}">
-            ${instances.slice(0, 8).map((x) => `<button class="hero-pick ${x.id === inst.id ? 'active' : ''}" role="tab" aria-selected="${x.id === inst.id}" data-action="home.switch" data-id="${U.esc(x.id)}"><span class="emoji">${U.esc(x.icon || '📦')}</span>${U.esc(x.name)}${x.playing ? '<i class="dot green"></i>' : ''}</button>`).join('')}
+            ${visibleTabs.map((x) => `<button class="hero-pick ${x.id === inst.id ? 'active' : ''}" role="tab" aria-selected="${x.id === inst.id}" data-action="home.switch" data-id="${U.esc(x.id)}" title="${U.esc(x.name)}"><span class="emoji">${U.esc(x.icon || '📦')}</span><span class="ellipsis">${U.esc(x.name)}</span>${x.playing ? '<i class="dot green"></i>' : ''}</button>`).join('')}
           </div>
           <button class="btn ghost sm" data-action="nav" data-route="instances">${U.icon('box')}${U.esc(t('home.manageInstances'))}</button>
         </div>
@@ -294,10 +296,12 @@ function renderOnboarding(ctx, s) {
         </div>
       </div>
     </section>
-    ${U.sectionHead(t('home.onboard.how'), '', 'sparkles')}
-    <div class="steps-wide stagger">${steps}</div>
+    <section class="home-intro">
+      ${U.sectionHead(t('home.onboard.how'), '', 'sparkles')}
+      <div class="steps-wide stagger">${steps}</div>
+    </section>
     ${homeSetupHtml(ctx, null)}
-    <div class="two-col" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin-top:18px;align-items:start">
+    <div class="home-start">
       <div class="card pad">
         <div class="card-title">${U.icon('box')}${U.esc(t('home.onboard.noInstancesTitle'))}</div>
         <p class="card-desc">${U.esc(t('home.onboard.noInstancesText'))}</p>
@@ -390,27 +394,27 @@ function homeSetupHtml(ctx, inst) {
   if (effMin > effMax) effMin = effMax;
   if (settings.lockMemory) effMin = effMax;
   const gamePath = inst?.gameDir || t('home.tools.noInstance');
-  const savesNote = inst?.gameDir ? `${inst.gameDir.replace(/[\\/]+$/, '')}\\.minecraft\\saves` : '';
+  const savesNote = inst?.gameDir ? `${inst.gameDir.replace(/[\\/]+$/, '')}\\saves` : '';
 
   return `<div class="home-tools">
     <section class="card pad home-tool">
       <div class="ht-head"><span class="ht-ico">${U.icon('folder')}</span><div><div class="card-title">${U.esc(t('home.tools.mcTitle'))}</div><div class="ht-desc">${U.esc(t('home.tools.mcDesc'))}</div></div></div>
       <div class="path-box ht-path" title="${U.esc(gamePath)}"><span class="grow ellipsis">${U.esc(gamePath)}</span></div>
-      <div class="row gap-8 wrap mt-12">
+      <div class="ht-actions">
         <button class="btn primary sm" data-action="instance.newWizard" data-custom-dir="1">${U.icon('plus')}${U.esc(t('home.tools.newMc'))}</button>
         ${inst ? `<button class="btn ghost sm" data-action="home.openSaves" data-id="${U.esc(inst.id)}">${U.icon('save')}${U.esc(t('home.tools.openSaves'))}</button>` : ''}
         <span class="badge green">${U.icon('shield')}${U.esc(t('home.tools.savesIsolated'))}</span>
       </div>
-      <div class="hint mt-8">${U.esc(t('home.tools.mcHint'))}${savesNote ? ` · ${U.esc(savesNote)}` : ''}</div>
+      <div class="hint ht-note">${U.esc(t('home.tools.mcHint'))}${savesNote ? `<div class="ellipsis" title="${U.esc(savesNote)}">${U.esc(shortPath(savesNote, 42))}</div>` : ''}</div>
     </section>
     <section class="card pad home-tool">
       <div class="ht-head"><span class="ht-ico">${U.icon('cpu')}</span><div><div class="card-title">${U.esc(t('home.tools.javaTitle'))}</div><div class="ht-desc">${U.esc(t('home.tools.javaDesc'))}</div></div></div>
       ${javaSelect}
-      <div class="row gap-8 wrap mt-12">
+      <div class="ht-actions">
         <button class="btn sm" data-action="home.javaDownload">${U.icon('download')}${U.esc(t('home.tools.javaDownload'))}</button>
-        <span class="badge ${activeJava ? 'green' : 'amber'}">${U.icon('cpu')}${U.esc(activeJava ? `Java ${activeJava.major || '?'} · ${activeJava.vendor || 'Java'}` : t('home.javaMissing'))}</span>
+        <span class="badge ${activeJava ? 'green' : 'amber'}">${U.icon('cpu')}<span class="ellipsis" title="${U.esc(activeJava?.vendor || '')}">${U.esc(activeJava ? `Java ${activeJava.major || '?'} · ${activeJava.vendor || 'Java'}` : t('home.javaMissing'))}</span></span>
       </div>
-      <div class="hint mt-8">${U.esc(t('home.java.hint'))}</div>
+      <div class="hint ht-note">${U.esc(t('home.java.hint'))}</div>
     </section>
     <section class="card pad home-tool">
       <div class="ht-head"><span class="ht-ico">${U.icon('memory')}</span><div><div class="card-title">${U.esc(t('home.tools.memTitle'))}</div><div class="ht-desc">${U.esc(t('home.tools.memDesc'))}</div></div></div>

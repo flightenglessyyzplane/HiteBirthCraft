@@ -75,6 +75,10 @@ node scripts\gen-iids.mjs
 
 在 Entra 注册支持个人微软账户的桌面公共客户端，配置名称、图标及设备码流，确认该应用具备所需 Xbox / Minecraft 服务访问资格。使用浏览器 PKCE 时还需注册对应的 localhost 回调。不要提供客户端密钥。将应用程序（客户端）ID 作为 `HBC_PUBLIC_MS_CLIENT_ID` 环境变量交给构建脚本，或设为同名 GitHub Actions 仓库变量。运行时 `HBC_MS_CLIENT_ID` 和用户设置均优先于发行版默认值。旧账户仍使用原客户端刷新，切换后需重新登录。
 
+## 首页布局回归
+
+可运行 `node tests/home-layout.mjs "C:\Program Files\Google\Chrome\Application\chrome.exe"`（也可指定 Edge 路径）。测试在临时无界面浏览器配置中渲染空首页和多实例首页，覆盖四种语言、两种密度及 11 个内容区宽度，检查前景溢出、网格列数、间距和当前标签。
+
 ## 发布包
 
 `dist/HiteBirthCraft/` 结构：
@@ -86,7 +90,7 @@ dist/
 │  ├─ README.md, CHANGELOG.md, LICENSE
 │  ├─ docs/                  ← 文档与截图
 │  └─ licenses/WebView2-LICENSE.txt
-└─ HiteBirthCraft-1.5.0-win64.zip
+└─ HiteBirthCraft-1.5.1-win64.zip
 ```
 
 GitHub Releases 的主资产是单独下载即可运行的 `HiteBirthCraft.exe`（可附带该 zip 作为带文档的离线包）。测试数据、构建对象、工具链缓存、开发脚本不进入发布包；`dist/` 也不提交到 Git。

@@ -20,7 +20,7 @@ struct Artifact {
 Json Metadata(const std::string& url, TaskContext& ctx) {
     ctx.ThrowIfCancelled();
     auto response = HttpGet(url, {{"Accept", "application/json"},
-        {"User-Agent", "HiteBirthCraft/1.5.0 (https://github.com/flightenglessyyzplane/HiteBirthCraft)"}},
+        {"User-Agent", "HiteBirthCraft/1.5.1 (https://github.com/flightenglessyyzplane/HiteBirthCraft)"}},
         15000, 16 * 1024 * 1024);
     ctx.ThrowIfCancelled();
     if (response.status == 404) throw AppError("SERVER_VERSION_UNAVAILABLE", "官方渠道没有该游戏版本的服务端");

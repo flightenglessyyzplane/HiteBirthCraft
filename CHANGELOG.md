@@ -2,6 +2,12 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.5.1] - 2026-12-26
+
+- 首页引导步骤与工具卡不再紧贴；三步引导等宽对齐，标准模式分组间隔 26 px，紧凑模式 20 px。
+- 实例标签自动换行，长名称悬停可看全文；当前实例即使排在第八项之后也能显示。
+- 工具卡、快捷操作和侧栏按实际内容宽度切换列数，避免长路径和 Java 信息挤占按钮；修正存档提示重复的 `.minecraft` 路径。
+
 ## [1.5.0] - 2026-12-26
 
 - 资源中心新增 CurseForge 地图搜索、中文关键词、项目链接识别和按游戏版本安装到所选实例，不覆盖同名存档。
@@ -139,6 +145,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.5.1]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.2.0...v1.3.0
