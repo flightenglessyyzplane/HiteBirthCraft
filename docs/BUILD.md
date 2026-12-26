@@ -86,7 +86,7 @@ dist/
 │  ├─ README.md, CHANGELOG.md, LICENSE
 │  ├─ docs/                  ← 文档与截图
 │  └─ licenses/WebView2-LICENSE.txt
-└─ HiteBirthCraft-1.4.0-win64.zip
+└─ HiteBirthCraft-1.5.0-win64.zip
 ```
 
 GitHub Releases 的主资产是单独下载即可运行的 `HiteBirthCraft.exe`（可附带该 zip 作为带文档的离线包）。测试数据、构建对象、工具链缓存、开发脚本不进入发布包；`dist/` 也不提交到 Git。

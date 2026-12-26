@@ -12,6 +12,8 @@
 #include "core/servers.hpp"
 #include "core/server_properties.hpp"
 #include "core/forge_server.hpp"
+#include "core/summary_translate.hpp"
+#include "world_import.hpp"
 #include "core/resources.hpp"
 #include "core/store.hpp"
 #include "core/tasks.hpp"
@@ -187,6 +189,12 @@ int main() {
     Check(!manifestList["versions"].empty() && manifestList["latest"].contains("release"), "Version manifest is seeded and listed");
 
     // --- Archive ---
+    hbc::TestWorldImport(Check);
+    Check(TranslateSummary(Json{{"text","简体中文"},{"target","zh-TW"}}).at("text") == "簡體中文", "Convert a local summary without network");
+    bool badLanguage = false;
+    try { TranslateSummary(Json{{"text","Test"},{"target","invalid"}}); }
+    catch (const AppError& e) { badLanguage = e.code == "INVALID_PARAMS"; }
+    Check(badLanguage, "Reject unknown summary translation target");
     auto zipBytes = MakeZip({{"folder/hello.txt", "hello world"}, {"data.json", "{\"ok\":true}"}});
     ZipReader zipReader;
     Check(zipReader.OpenBytes(zipBytes) && zipReader.ReadText("folder/hello.txt").value_or("") == "hello world", "ZIP reader reads entries from memory");

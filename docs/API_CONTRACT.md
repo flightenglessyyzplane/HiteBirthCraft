@@ -1,5 +1,11 @@
 # Hite Birth Craft Launcher — WebView ⇄ C++ 桥接契约
 
+### 1.5 地图与简介翻译
+
+- `resources.search/details/plan` 支持 `projectType:'world'`，使用 CurseForge Worlds（classId 17），仅按游戏版本判断，不使用模组加载器过滤。`resources.resolveUrl` 识别 `/minecraft/worlds/<slug>`。
+- `resources.install` 的地图计划仅允许单项。原生层根据 `projectId/versionId` 重查平台，校验兼容性、下载地址、大小和 SHA-1，忽略调用端的路径和 URL。任务结果 `{installed:1,instanceId,path,world:{name,path}}` 返回实际目录。
+- `resources.translate {text,target,platform?,projectId?,source?}` → `{text,provider}`。`platform/projectId` 同时提供；`target` 为四种界面语言之一，`source` 默认 `auto`，输入至多 2000 UTF-8 字节。`provider` 为 `MCIM`、`MyMemory` 或 `Local`。限流为 `TRANSLATE_LIMIT`，请保留原文。
+
 ### 1.4 开服扩展
 
 - `servers.create` 增加 `engine`（默认 `vanilla`）、第三方必填 `coreAccepted:true`。`paper/purpur/fabric/arclight` 可选 `jarPath`；`mohist/banner` 必填；`forge/neoforge` 仅支持自动安装。列表增加 `engine/build`。本地文件必须来自当前会话的 `dialog.openFile {kind:'serverJar'}`，不接受任意命令。

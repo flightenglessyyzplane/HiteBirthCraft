@@ -34,6 +34,9 @@ public:
     bool IsOpen() const { return open_; }
 
     std::vector<ZipEntry> List() const;
+    // Preserve raw names for caller-side path validation; reject links and special entries.
+    std::optional<std::vector<ZipEntry>> ListStrict(size_t maxEntries) const;
+    bool StreamIndex(uint32_t index, const std::function<bool(const void*, size_t)>& sink) const;
     bool HasEntry(const std::string& name) const;
     std::optional<std::vector<uint8_t>> Read(const std::string& name, size_t maxBytes = 256ull * 1024 * 1024) const;
     std::optional<std::vector<uint8_t>> ReadIndex(uint32_t index, size_t maxBytes = 256ull * 1024 * 1024) const;

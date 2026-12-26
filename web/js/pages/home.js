@@ -150,12 +150,12 @@ const PAGE = {
     if (recs.loading && !recs.hits?.length) recBody = U.skeletonCards(4, 140);
     else if (recs.error) recBody = U.errorState(recs.error, 'home.retryRecs');
     else if (!recs.hits || !recs.hits.length) recBody = `<div class="rec-empty">${U.esc(t('home.recEmpty'))}</div>`;
-    else recBody = `<div class="rec-scroll">${recs.hits.slice(0, 6).map((r) => `<div class="rec-card" data-action="home.openResource" data-source="${U.esc(r.source)}" data-project-id="${U.esc(r.projectId)}" data-project-type="${U.esc(r.projectType || 'modpack')}" role="button" tabindex="0">
+    else recBody = `<div class="rec-scroll">${recs.hits.slice(0, 6).map((r) => `<div class="rec-card" data-action="res.open" data-source="${U.esc(r.source)}" data-project-id="${U.esc(r.projectId)}" data-project-type="${U.esc(r.projectType || 'modpack')}" role="button" tabindex="0">
         ${U.resIcon(r)}
         <div class="grow"><div class="rc-name ellipsis">${U.esc(r.name)}</div><div class="rc-meta ellipsis">${U.esc(r.author || '—')} · ${U.esc(t('res.downloadsShort', { n: U.fmtNum(r.downloads) }))}</div></div>
       </div>`).join('')}</div>`;
 
-    const favBody = favEntries.length ? `<div class="recent-list">${favEntries.map((r) => `<div class="rec-card" data-action="home.openResource" data-source="${U.esc(r.source)}" data-project-id="${U.esc(r.projectId)}" data-project-type="${U.esc(r.projectType || 'mod')}" role="button" tabindex="0">
+    const favBody = favEntries.length ? `<div class="recent-list">${favEntries.map((r) => `<div class="rec-card" data-action="res.open" data-source="${U.esc(r.source)}" data-project-id="${U.esc(r.projectId)}" data-project-type="${U.esc(r.projectType || 'mod')}" role="button" tabindex="0">
         ${U.resIcon(r)}
         <div class="grow"><div class="rc-name ellipsis">${U.esc(r.name)}</div><div class="rc-meta ellipsis">${U.esc(r.author || '—')} · ${U.esc(U.projectTypeLabel(r.projectType))}</div></div>
         <button class="icon-btn sm danger" data-action="fav.toggle" data-key="${U.esc(r.key || r.source + ':' + r.projectId)}" title="${U.esc(t('res.unfavorite'))}">${U.icon('heart')}</button>
@@ -211,7 +211,6 @@ const PAGE = {
       try { await api.call('instances.kill', { id }); ctx.toast('success', t('toast.gameStopped', { name: inst.name })); inst.playing = false; ctx.rerender(); } catch (err) { ctx.toast('error', err.message); }
     },
     'home.retryRecs': async (ctx) => { const s = ui('home', { recs: null }); if (s.recs) { s.recs.loaded = false; s.recs.error = ''; } await PAGE.load(ctx, { force: true }); },
-    'home.openResource': (ctx, el) => { ctx.openLayer('resource-detail', { source: el.dataset.source, projectId: el.dataset.projectId, projectType: el.dataset.projectType || 'mod' }); },
     'home.javaDownload': (ctx) => {
       const s = ui('home', { recs: null, launching: '' });
       const instanceId = ctx.pickInstance(s);

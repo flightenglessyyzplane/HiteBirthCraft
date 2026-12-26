@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.5.0] - 2026-12-26
+
+- 资源中心新增 CurseForge 地图搜索、中文关键词、项目链接识别和按游戏版本安装到所选实例，不覆盖同名存档。
+- 增加地图 ZIP 安全检查、临时解压、取消清理和完整性校验。地图依赖不会自动安装。
+- 五类资源详情支持点击翻译简介、原文切换、来源显示和限流提示。中文优先查 MCIM，缺失时尝试 MyMemory。
+- 修复首页收藏及推荐打开资源详情时未加载内容的问题，以及第三方分发关闭时空下载地址的处理。
+
 ## [1.4.0] - 2026-12-26
 
 - 原版、插件、模组、混合四个选项卡；自动部署 Vanilla、Paper、Purpur、Fabric、Forge、NeoForge 和 Arclight（Forge），支持本地可执行 JAR，含 Mohist、Banner 入口。
@@ -132,6 +139,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.5.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.3...v1.2.0

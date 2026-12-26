@@ -2,6 +2,7 @@
 #include "archive.hpp"
 #include "crypto.hpp"
 #include "http.hpp"
+#include "world_import.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -15,8 +16,8 @@ namespace hbc {
 
 namespace {
 
-const char* kModrinthUserAgent = "HiteBirthCraft/1.4.0 (Windows launcher; Modrinth API)";
-const char* kCrfUserAgent = "HiteBirthCraft/1.4.0 (Windows launcher; CurseForge API)";
+const char* kModrinthUserAgent = "HiteBirthCraft/1.5.0 (Windows launcher; Modrinth API)";
+const char* kCrfUserAgent = "HiteBirthCraft/1.5.0 (Windows launcher; CurseForge API)";
 
 std::string ClassNameForLoader(int id) {
     switch (id) {
@@ -68,6 +69,7 @@ void Resources::Emit(const std::string& event, const Json& data) {
 std::string Resources::NormalizeProjectType(const std::string& type) {
     auto t = ToLower(Trim(type));
     if (t == "mods") return "mod";
+    if (t == "map" || t == "maps" || t == "worlds" || t == "world") return "world";
     if (t == "modpacks") return "modpack";
     if (t == "resourcepacks" || t == "resourcepack" || t == "resource-packs" || t == "texture-packs") return "resourcepack";
     if (t == "shaders" || t == "shader" || t == "shaderpack" || t == "shaderpacks") return "shader";
@@ -85,6 +87,7 @@ std::string Resources::NormalizeLoader(const std::string& loader) {
 }
 
 int Resources::ClassIdForType(const std::string& projectType) {
+    if (projectType == "world") return 17;
     if (projectType == "modpack") return 4471;
     if (projectType == "resourcepack") return 12;
     if (projectType == "shader") return 6552;
@@ -92,6 +95,7 @@ int Resources::ClassIdForType(const std::string& projectType) {
 }
 
 std::string Resources::ProjectTypeForClassId(int classId) {
+    if (classId == 17) return "world";
     if (classId == 4471) return "modpack";
     if (classId == 12) return "resourcepack";
     if (classId == 6552) return "shader";
@@ -111,6 +115,8 @@ std::string Resources::ExpandQuery(const std::string& query) const {
     static const std::vector<std::pair<std::string, std::string>> map = {
         {"机械动力", "create"}, {"钠", "sodium"}, {"锂", "lithium"}, {"光影", "shaders"},
         {"优化", "optimization performance"}, {"小地图", "minimap map"}, {"地图", "map"},
+        {"空岛", "skyblock"}, {"空島", "skyblock"}, {"跑酷", "parkour"}, {"解谜", "puzzle"}, {"解謎", "puzzle"},
+        {"城市", "city"}, {"城堡", "castle"}, {"恐怖", "horror"}, {"单方块", "oneblock"}, {"單方塊", "oneblock"},
         {"合成", "jei recipe"}, {"物品管理器", "jei"}, {"农夫乐事", "farmers delight"},
         {"暮色森林", "twilight forest"}, {"家具", "furniture"}, {"建筑", "building"},
         {"魔法", "magic"}, {"冒险", "adventure"}, {"科技", "tech technology"},
@@ -383,7 +389,7 @@ Json Resources::NormalizeCurseForgeResource(const Json& mod, const std::string& 
     std::string projectType = NormalizeProjectType(projectTypeHint);
     if (mod.contains("classId") && mod["classId"].is_number()) {
         std::string fromClass = ProjectTypeForClassId(mod["classId"].get<int>());
-        if (projectTypeHint.empty()) projectType = fromClass;
+        if (projectTypeHint.empty() || fromClass == "world" || projectType == "world") projectType = fromClass;
     }
     std::string author;
     if (mod.contains("authors") && mod["authors"].is_array()) {
@@ -412,7 +418,7 @@ Json Resources::NormalizeCurseForgeResource(const Json& mod, const std::string& 
             auto gv = idx.value("gameVersion", "");
             if (!gv.empty() && std::find(gameVersions.begin(), gameVersions.end(), gv) == gameVersions.end())
                 gameVersions.push_back(gv);
-            auto l = ClassNameForLoader(idx.value("modLoader", 0));
+            auto l = ClassNameForLoader(idx.contains("modLoader") && idx["modLoader"].is_number_integer() ? idx["modLoader"].get<int>() : 0);
             if (!l.empty() && std::find(loaders.begin(), loaders.end(), l) == loaders.end()) loaders.push_back(l);
         }
     }
@@ -428,7 +434,7 @@ Json Resources::NormalizeCurseForgeResource(const Json& mod, const std::string& 
     std::string website;
     if (mod.contains("links") && mod["links"].is_object()) website = mod["links"].value("websiteUrl", "");
     if (website.empty()) {
-        std::string path = projectType == "mod" ? "mods" : projectType == "modpack" ? "modpacks" : projectType == "resourcepack" ? "texture-packs" : "shaders";
+        std::string path = projectType == "world" ? "worlds" : projectType == "mod" ? "mc-mods" : projectType == "modpack" ? "modpacks" : projectType == "resourcepack" ? "texture-packs" : "shaders";
         website = "https://www.curseforge.com/minecraft/" + path + "/" + slug;
     }
     return Json{{"key", "curseforge:" + projectId}, {"source", "curseforge"}, {"projectId", projectId},
@@ -483,7 +489,7 @@ Json Resources::NormalizeCurseForgeVersion(const Json& file, const std::string& 
                             {"versionId", d.contains("fileId") && !d["fileId"].is_null() ? std::to_string(d["fileId"].get<int64_t>()) : ""},
                             {"type", dt}});
     }
-    std::string originalUrl = file.value("downloadUrl", "");
+    std::string originalUrl = file.contains("downloadUrl") && file["downloadUrl"].is_string() ? file["downloadUrl"].get<std::string>() : "";
     std::string fileName = file.value("fileName", "");
     // MCIMirror returns downloadUrl for distributable files. When it is null the author has
     // disabled third-party distribution; there is no key-less fallback endpoint for that case.
@@ -503,6 +509,7 @@ Json Resources::Search(const Json& params) {
     std::string query = Trim(params.value("query", ""));
     std::string expanded = ExpandQuery(query);
     std::string projectType = NormalizeProjectType(params.value("projectType", "mod"));
+    if (projectType == "world") source = "curseforge";
     std::string gameVersion = params.value("gameVersion", "");
     std::string loader = NormalizeLoader(params.value("loader", ""));
     std::string sort = params.value("sort", "relevance");
@@ -510,8 +517,8 @@ Json Resources::Search(const Json& params) {
     int limit = std::clamp(params.value("limit", 20), 1, 50);
     if (source == "curseforge") {
         std::string qs = "gameId=432&classId=" + std::to_string(ClassIdForType(projectType)) +
-                         "&index=" + std::to_string(offset) + "&pageSize=" + std::to_string(limit) +
-                         "&searchFilter=" + UrlEncode(expanded);
+                         "&index=" + std::to_string(offset) + "&pageSize=" + std::to_string(limit);
+        if (!expanded.empty()) qs += "&searchFilter=" + UrlEncode(expanded);
         if (!gameVersion.empty()) qs += "&gameVersion=" + UrlEncode(gameVersion);
         int loaderId = LoaderFacetId(loader);
         if (loaderId && projectType == "mod") qs += "&modLoaderType=" + std::to_string(loaderId);
@@ -544,6 +551,8 @@ Json Resources::FetchBundle(const std::string& source, const std::string& projec
         auto data = CurseForgeRequest("/v1/mods/" + UrlEncode(projectId));
         if (!data.contains("data") || !data["data"].is_object()) throw AppError("NOT_FOUND", "CurseForge 上找不到该项目");
         Json project = NormalizeCurseForgeResource(data["data"], projectTypeHint);
+        if (NormalizeProjectType(projectTypeHint) == "world" && data["data"].value("classId", 0) != 17)
+            throw AppError("INVALID_WORLD", "所选项目不是 CurseForge Java 地图");
         auto files = CurseForgeRequest("/v1/mods/" + UrlEncode(projectId) + "/files", "pageSize=50&index=0");
         Json versions = Json::array();
         for (const auto& f : files.value("data", Json::array())) versions.push_back(NormalizeCurseForgeVersion(f, projectId));
@@ -578,6 +587,8 @@ std::vector<std::string> Resources::CompatibilityReasons(const Json& version, co
     if (!instance.is_object() || instance.empty()) return reasons;
     auto projectType = NormalizeProjectType(rawProjectType);
     std::string mc = instance.value("versionId", "");
+    if (projectType == "world" && !EndsWith(ToLower(version.value("fileName", "")), ".zip"))
+        reasons.push_back("地图安装仅支持包含一个 Java 世界的 ZIP 压缩包");
     if (version.value("downloadUrl", "").empty()) {
         reasons.push_back("该文件没有可用的下载地址（作者可能关闭了 CurseForge 第三方分发）");
     }
@@ -619,6 +630,7 @@ Json Resources::Details(const Json& params) {
     std::string projectId = params.value("projectId", "");
     if (projectId.empty()) throw AppError("INVALID_PARAMS", "缺少项目 ID");
     std::string projectTypeHint = params.value("projectType", "");
+    if (NormalizeProjectType(projectTypeHint) == "world") source = "curseforge";
     Json instance = params.value("instanceId", "").empty() ? Json() : store_->GetInstance(params.value("instanceId", ""));
     auto bundle = FetchBundle(source, projectId, projectTypeHint, instance);
     Json out{{"project", bundle["project"]}, {"versions", bundle["versions"]}, {"compatibleVersionIds", bundle["compatibleVersionIds"]}};
@@ -628,6 +640,7 @@ Json Resources::Details(const Json& params) {
 std::string Resources::SelectRelativePath(const std::string& rawProjectType, const std::string& rawFileName) const {
     auto projectType = NormalizeProjectType(rawProjectType);
     std::string fileName = SanitizeFilename(rawFileName.empty() ? "download.bin" : rawFileName);
+    if (projectType == "world") return "saves/" + fileName;
     std::string folder = projectType == "mod" ? "mods" : projectType == "resourcepack" ? "resourcepacks" :
                          projectType == "shader" ? "shaderpacks" : "modpacks";
     if (projectType == "mod" && !EndsWith(ToLower(fileName), ".jar")) fileName += ".jar";
@@ -663,6 +676,7 @@ Json Resources::Plan(const Json& params) {
     std::string projectId = params.value("projectId", "");
     std::string explicitVersionId = params.value("versionId", "");
     std::string typeHint = params.value("projectType", "");
+    if (NormalizeProjectType(typeHint) == "world") source = "curseforge";
     std::string instanceId = params.value("instanceId", "");
     if (projectId.empty()) throw AppError("INVALID_PARAMS", "缺少项目 ID");
     if (instanceId.empty()) throw AppError("INSTANCE_REQUIRED", "请先选择一个实例，以便检查资源兼容性");
@@ -718,9 +732,20 @@ Json Resources::Plan(const Json& params) {
                        "该文件没有可用的下载地址（作者可能关闭了 CurseForge 第三方分发）。请选择其他版本或前往项目页面手动下载。");
     }
     Json rootItem = MakePlanItem(project, chosen, projectType, true, "root", true);
+    if (projectType == "world") rootItem["relativePath"] = "saves/" + SanitizeFilename(project.value("name", "World")) + "/";
     Json items = Json::array({rootItem});
     Json optional = Json::array();
     Json warnings = Json::array();
+
+    // World archives are data only. Never silently install code listed as a map dependency.
+    if (projectType == "world") {
+        if (!EndsWith(ToLower(chosen.value("fileName", "")), ".zip"))
+            throw AppError("INVALID_WORLD", "请选择包含单个 Java 世界的 ZIP 文件");
+        if (!chosen.value("dependencies", Json::array()).empty())
+            warnings.push_back("地图可能需要额外资源或模组，请查阅作者说明并自行确认安装。");
+        return Json{{"root",project},{"version",chosen},{"items",items},{"optional",optional},
+                    {"compatible",rootCompatible},{"compatibilityReasons",rootReasons},{"warnings",warnings}};
+    }
 
     struct Pending { std::string source, projectId, versionId, type; int depth; };
     std::vector<Pending> queue;
@@ -850,7 +875,7 @@ Json Resources::ResolveUrl(const std::string& rawUrl) {
             Json detail = Details(Json{{"source", "modrinth"}, {"projectId", slug}, {"projectType", type}});
             return Json{{"resource", detail["project"]}};
         }
-    } else if (host.find("curseforge.com") != std::string::npos) {
+    } else if (host == "curseforge.com" || EndsWith(host, ".curseforge.com")) {
         // https://www.curseforge.com/minecraft/mc-mods/<slug>
         int idx = -1;
         for (size_t i = 0; i < segments.size(); ++i)
@@ -859,7 +884,7 @@ Json Resources::ResolveUrl(const std::string& rawUrl) {
             std::string section = ToLower(segments[idx + 1]);
             std::string slug = idx + 2 < (int)segments.size() ? segments[idx + 2] : "";
             if (slug.empty()) throw AppError("INVALID_URL", "CurseForge 链接缺少项目名称");
-            std::string type = section == "mc-mods" ? "mod" : section == "modpacks" ? "modpack" :
+            std::string type = section == "worlds" ? "world" : section == "mc-mods" ? "mod" : section == "modpacks" ? "modpack" :
                                section == "texture-packs" ? "resourcepack" : section == "shaders" ? "shader" : "mod";
             auto data = CurseForgeRequest("/v1/mods/search", "gameId=432&slug=" + UrlEncode(slug) + "&classId=" + std::to_string(ClassIdForType(type)));
             auto list = data.value("data", Json::array());
@@ -890,6 +915,53 @@ void Resources::InstallTask(TaskContext& ctx, const std::string& instanceId, con
         if (!item.is_object()) continue;
         std::string rel = ReplaceAll(item.value("relativePath", ""), "\\", "/");
         std::string projectType = NormalizeProjectType(item.value("projectType", "mod"));
+        if (projectType == "world") {
+            if (items.size() != 1 || item.value("source", "") != "curseforge")
+                throw AppError("INVALID_WORLD", "请单独选择一张 CurseForge 地图");
+            // Re-resolve the public project and file instead of trusting a caller-supplied URL or path.
+            auto projectId = item.value("projectId", ""), versionId = item.value("versionId", "");
+            auto numeric = [](const std::string& id) { return !id.empty() && id.size() <= 18 && id.find_first_not_of("0123456789") == std::string::npos; };
+            if (!numeric(projectId) || !numeric(versionId)) throw AppError("INVALID_WORLD", "地图或版本 ID 无效");
+            ctx.SetDetail("确认地图来源和版本");
+            ctx.ThrowIfCancelled();
+            const auto plan = Plan(Json{{"source","curseforge"},{"projectType","world"},{"projectId",projectId},
+                                        {"versionId",versionId},{"instanceId",instanceId}});
+            const auto& verified = plan.at("items").at(0);
+            if (!plan.value("compatible", false)) throw AppError("INCOMPATIBLE_WORLD", "请为目标实例选择兼容的地图版本");
+            auto digest = ToLower(verified.at("hashes").value("sha1", ""));
+            auto size = verified.value("fileSize", int64_t{0});
+            if (verified.value("projectId", "") != projectId || verified.value("versionId", "") != versionId ||
+                verified.value("projectType", "") != "world" || size <= 0 || size > 1024ll * 1024 * 1024 ||
+                digest.size() != 40 || digest.find_first_not_of("0123456789abcdef") != std::string::npos)
+                throw AppError("INVALID_WORLD", "地图来源或校验信息无效，或 ZIP 超过 1 GiB");
+            std::vector<std::string> urls;
+            for (auto key : {"downloadUrl", "fallbackUrl"}) {
+                auto url = verified.value(key, "");
+                if (StartsWith(url, "https://mod.mcimirror.top/files/") || StartsWith(url, "https://edge.forgecdn.net/files/") ||
+                    StartsWith(url, "https://mediafilez.forgecdn.net/files/") || StartsWith(url, "https://media.forgecdn.net/files/"))
+                    urls.push_back(url);
+            }
+            if (urls.empty()) throw AppError("NO_DOWNLOAD_URL", "无可用的地图下载地址，请前往作者页面");
+            struct TempZip {
+                fs::path file;
+                ~TempZip() { std::error_code ec; fs::remove(file, ec); fs::remove(file.wstring() + L".part", ec); }
+            } temp{store_->CacheDir() / (L"world-" + Wide(GuidString()) + L".zip")};
+            ctx.SetDetail("下载并校验地图 · " + verified.value("title", ""));
+            auto result = DownloadFile(urls, temp.file, digest, [&](uint64_t done, uint64_t) {
+                if (done > static_cast<uint64_t>(size)) throw AppError("INVALID_WORLD", "地图文件超过声明大小");
+                ctx.SetProgress(done, static_cast<uint64_t>(size));
+            }, [&] { return ctx.Cancelled(); });
+            ctx.ThrowIfCancelled();
+            if (!result.ok || FileSize(temp.file) != static_cast<uint64_t>(size))
+                throw AppError("WORLD_DOWNLOAD_FAILED", "地图下载或完整性校验失败：" + result.error);
+            if (!store_->HasInstance(instanceId) || store_->GameDir(instanceId) != gameDir)
+                throw AppError("INSTANCE_NOT_FOUND", "目标实例已删除或移动");
+            ctx.SetDetail("解压到实例存档");
+            auto world = ImportWorldZip(temp.file, gameDir, SanitizeFilename(verified.value("title", "World")), &ctx);
+            ctx.Log("地图安装完成：" + world.value("path", ""));
+            ctx.SetResult({{"installed",1},{"instanceId",instanceId},{"world",world},{"path",world.at("path")}});
+            return;
+        }
         std::string expectedFolder = projectType == "mod" ? "mods" : projectType == "resourcepack" ? "resourcepacks" :
                                      projectType == "shader" ? "shaderpacks" : "modpacks";
         if (projectType == "modpack")

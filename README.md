@@ -21,7 +21,15 @@
 
 </div>
 
-## v1.4.0 · 多核心开服、配置编辑与 FRP
+## v1.5.0 · 下载地图与翻译简介
+
+**地图**：在「资源 → 地图」选择目标实例，搜索「空岛」「跑酷」「解谜」「城市」等关键词，或粘贴 [CurseForge Worlds](https://www.curseforge.com/minecraft/search?class=worlds) 项目链接。确认兼容的游戏版本并安装后，点击任务中心的文件夹按钮查看存档，在游戏的「单人游戏」中打开。不要把地图 ZIP 放进 mods。
+
+地图下载遵守作者第三方分发设置。支持含单个 Java 世界 `level.dat` 的 ZIP，可带多层外包装目录。按文件大小和 SHA-1 校验，先临时解压再移入所选实例的 `saves`。同名目录追加序号，不覆盖旧世界。上限：压缩包 1 GiB、解压 4 GiB、单文件 512 MiB、5 万条目。多世界包、非 ZIP 或异常路径会被拒绝。请使用可信来源，留意地图自带的数据包，并在打开前备份重要存档。不会自动安装地图所需的额外模组。
+
+**简介翻译**：在模组、整合包、资源包、光影或地图的详情页点击「翻译简介」，可随时切回原文。参考 [PCL CE 的 MCIM 接入](https://github.com/PCL-Community/PCL-CE/pull/242)，中文优先按项目 ID 查找与当前原文匹配的 [MCIM](https://mod.mcimirror.top/openapi.json) 译文；没有匹配或翻译到其他语言时，将公开简介发送到 [MyMemory](https://mymemory.translated.net/doc/spec.php)。仅点击后请求，目标为界面语言。简繁转换在本地执行。译文暂存在内存；网络异常或[配额耗尽](https://mymemory.translated.net/doc/usagelimits.php)时保留原文。此功能针对项目短简介，不翻译整篇说明或游戏内容。
+
+## 多核心开服、配置编辑与 FRP
 
 在「一键开服」选择核心类别。原有服务器按原版识别，世界目录不变。阅读[开服和配置教程](docs/SERVERS.md) · [自建 FRP 使用说明](docs/FRP.md)。
 
@@ -156,7 +164,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 校验壁纸资源 → 生成 `dist/HiteBirthCraft-1.4.0-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 校验壁纸资源 → 生成 `dist/HiteBirthCraft-1.5.0-win64.zip`。
 
 手动构建：
 

@@ -61,6 +61,10 @@ function sigOf(s) {
 }
 
 function applyContext(s) {
+  if (s.projectType === 'world') {
+    s.source = 'curseforge';
+    s.loader = '';
+  }
   const inst = ctxRef.instanceById(ctxRef.pickInstance(s));
   if (s.bindInstance && inst) {
     const key = `${inst.id}:${s.projectType}`;
@@ -202,8 +206,50 @@ function detailFootSource(ctx, p) {
   return `${p.websiteUrl ? `<button class="link-btn" data-action="open.url" data-url="${U.esc(p.websiteUrl)}">${U.icon('external')}${U.esc(t('res.openWebsite'))}</button>` : ''}`;
 }
 
+function worldNotice(d) {
+  return d.projectType === 'world' ? `<div class="warn-box mt-12">${U.icon('alert')}<div>${U.esc(t('res.worldInstall'))}</div></div>` : '';
+}
+
+async function toggleSummary(ctx) {
+  const d = state.layer?.data;
+  const p = d?.project;
+  if (!p?.summary?.trim() || d.phase !== 'detail') return;
+  const target = state.lang;
+  const previous = d.translation;
+  if (previous?.target === target) {
+    if (previous.pending) return;
+    if (previous.text) {
+      previous.visible = !previous.visible;
+      ctx.renderLayer();
+      return;
+    }
+  }
+  const request = { target, pending: true };
+  d.translation = request;
+  ctx.renderLayer();
+  try {
+    const params = { text: p.summary, target };
+    if (p.projectId && ['modrinth', 'curseforge'].includes(p.source)) {
+      params.projectId = String(p.projectId);
+      params.platform = p.source;
+    }
+    const result = await api.call('resources.translate', params);
+    if (!result?.text?.trim()) throw new Error('Empty translation');
+    request.text = result.text;
+    request.provider = result.provider;
+    request.visible = true;
+  } catch (err) {
+    request.failed = true;
+    request.limited = err?.code === 'TRANSLATE_LIMIT';
+  } finally {
+    request.pending = false;
+    // Never replace another project or reset checkboxes on an open install plan.
+    if (state.layer?.data === d && d.project === p && d.translation === request && d.phase === 'detail' && state.lang === target) ctx.renderLayer();
+  }
+}
+
 function detailInnerHtml(ctx, d) {
-  const p = d.project; const langs = state.lang;
+  const p = d.project;
   if (d.loading) {
     return `<div class="row gap-12 muted" style="padding:36px 6px"><span class="spinner lg"></span><div>${U.esc(t('res.loadingDetail'))}</div></div>`;
   }
@@ -212,6 +258,10 @@ function detailInnerHtml(ctx, d) {
     return `<div class="empty needs-key"><div class="empty-ico">${U.icon('key')}</div><h3>${U.esc(t('res.needsKeyTitle'))}</h3><p>${U.esc(t('res.needsKeyText'))}</p><div class="empty-actions"><button class="btn primary" data-action="resources.gotoKey">${U.icon('settings')}${U.esc(t('res.gotoKey'))}</button><button class="btn ghost" data-action="layer.close">${U.esc(t('common.close'))}</button></div></div>`;
   }
   if (!p) return U.emptyState({ iconName: 'inbox', title: t('res.notFound'), compact: true });
+  const tr = d.translation?.target === state.lang ? d.translation : null;
+  const hasSummary = !!p.summary?.trim();
+  const summary = U.esc(tr?.visible ? tr.text : hasSummary ? p.summary : t('res.noSummary'));
+  const translateLabel = tr?.pending ? 'res.translating' : tr?.visible ? 'res.showOriginal' : tr?.text ? 'res.showTranslation' : 'res.translate';
   const comp = new Set(d.compatibleVersionIds);
   const versions = d.versions || [];
   let versionsHtml;
@@ -230,14 +280,21 @@ function detailInnerHtml(ctx, d) {
   for (const g of U.safeArr(p.gameVersions).slice(0, 5)) names.push(`<span class="badge sky">${U.esc(g)}</span>`);
   return `
     ${detailHeadHtml(ctx, p)}
-    <div class="res-detail-desc">${U.esc(p.summary || t('res.noSummary'))}</div>
+    <div class="res-detail-desc">
+      <div aria-live="polite">${summary}</div>
+      ${hasSummary ? `<div class="row gap-8 wrap mt-8">
+        <button type="button" class="link-btn" data-action="resource.translate" aria-describedby="res-translation-note" ${tr?.pending ? 'disabled' : ''}>${tr?.pending ? '<span class="spinner"></span>' : U.icon('globe')}${U.esc(t(translateLabel))}</button>
+        <span id="res-translation-note" class="tiny muted">${U.esc(tr?.text ? (tr.provider === 'Local' ? t('res.localTranslation') : tr.provider) : t('res.translateNotice'))}</span>
+        ${tr?.failed ? `<span class="small" role="alert">${U.esc(t(tr.limited ? 'res.translateLimit' : 'res.translateFailed'))}</span>` : ''}
+      </div>` : ''}
+    </div>
     <div class="res-tags">${names.join('')}${U.safeArr(p.loaders).slice(0, 4).map((l) => `<span class="badge accent">${U.esc(U.loaderLabel(l))}</span>`).join('')}</div>
     ${U.safeArr(p.gallery).length ? `<div class="row gap-8 mt-12" style="overflow-x:auto">${p.gallery.slice(0, 4).map((g) => `<img src="${U.esc(g)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="height:76px;border-radius:11px;border:1px solid var(--border);object-fit:cover;flex:none">`).join('')}</div>` : ''}
     <div class="res-detail-grid mt-16">
       <div>
         <div class="plan-section-title">${U.icon('info')}${U.esc(t('res.about'))}</div>
         <div class="sub-card" style="line-height:1.7">
-          <div class="small muted">${U.esc(p.summary || '')}</div>
+          <div class="small muted break">${summary}</div>
           <hr class="divider" style="margin:11px 0">
           <div class="res-info-lines">
             ${p.slug ? `<div class="row between gap-8 small"><span class="faint">${U.esc(t('res.slug'))}</span><span class="mono">${U.esc(p.slug)}</span></div>` : ''}
@@ -254,7 +311,7 @@ function detailInnerHtml(ctx, d) {
         ${versionsHtml}
         ${d.planError ? `<div class="error-box mt-10">${U.icon('alert')}<div class="break">${U.esc(d.planError)}</div></div>` : ''}
         ${d.planning ? `<div class="row gap-8 small muted mt-12"><span class="spinner"></span>${U.esc(t('res.planning'))}</div>` : ''}
-        <div class="hint mt-10">${U.esc(d.projectType === 'modpack' ? t('res.modpackInstallHint') : t('res.chooseVersionHint'))}</div>
+        ${worldNotice(d) || `<div class="hint mt-10">${U.esc(d.projectType === 'modpack' ? t('res.modpackInstallHint') : t('res.chooseVersionHint'))}</div>`}
       </div>
     </div>`;
 }
@@ -269,7 +326,7 @@ function planInnerHtml(ctx, d) {
   const row = (it, isOptional) => `<div class="plan-item ${isOptional ? 'optional' : ''}">
       ${U.planIcon(it)}
       <div class="grow"><div class="pi-name">${U.esc(it.title || it.fileName || it.projectId)} ${it.reason === 'root' ? `<span class="badge accent">${U.esc(t('res.rootProject'))}</span>` : ''}</div>
-        <div class="pi-sub">${U.esc(it.author || '')}${it.summary ? ' · ' + U.esc(it.summary) : ''}</div>
+        <div class="pi-sub">${U.esc(it.author || '')}${it.summary ? ' · ' + U.esc(it.reason === 'root' && d.translation?.visible && d.translation.target === state.lang ? d.translation.text : it.summary) : ''}</div>
         <div class="pi-sub mono">${U.esc(it.fileName || '')} · ${U.esc(U.fmtBytes(it.fileSize))}${it.relativePath ? ' → ' + U.esc(it.relativePath) : ''}</div></div>
       ${isOptional ? `<label class="pi-right check"><input type="checkbox" data-plan-opt="${U.esc(it.key)}"><span>${U.esc(t('res.includeOptional'))}</span></label>` : `<span class="pi-right badge ${it.reason === 'dependency' ? 'green' : 'accent'}">${U.esc(t(it.reason === 'dependency' ? 'res.requiredDependency' : 'res.requiredItem'))}</span>`}
     </div>`;
@@ -283,7 +340,7 @@ function planInnerHtml(ctx, d) {
     <div class="plan-section-title">${U.icon('check-circle')}${U.esc(t('res.requiredItems', { n: required.length }))}</div>
     ${required.length ? required.map((it) => row(it, false)).join('') : `<div class="rel-empty-group">${U.esc(t('res.noRequired'))}</div>`}
     ${optional.length ? `<div class="plan-section-title">${U.icon('plus')}${U.esc(t('res.optionalItems', { n: optional.length }))}</div>${optional.map((it) => row(it, true)).join('')}` : ''}
-    <div class="hint mt-12">${U.esc(t('res.planNote'))}</div>`;
+    ${worldNotice(d) || `<div class="hint mt-12">${U.esc(t('res.planNote'))}</div>`}`;
 }
 
 const DETAIL_LAYER = {
@@ -376,7 +433,8 @@ const PAGE = {
     const inst = applyContext(s);
     const instances = state.boot.instances || [];
     const sourceItems = [{ value: 'modrinth', label: 'Modrinth' }, { value: 'curseforge', label: 'CurseForge' }];
-    const typeItems = ['mod', 'modpack', 'resourcepack', 'shader'].map((v) => ({ value: v, label: U.projectTypeLabel(v) }));
+    const world = s.projectType === 'world';
+    const typeItems = ['mod', 'modpack', 'resourcepack', 'shader', 'world'].map((v) => ({ value: v, label: U.projectTypeLabel(v) }));
     const sortOptions = [['relevance', t('res.sort.relevance')], ['downloads', t('res.sort.downloads')], ['follows', t('res.sort.follows')], ['updated', t('res.sort.updated')]];
     const loaderOpts = loaderOptionsFor(s.projectType);
     const favSet = new Set(state.boot.favorites || []);
@@ -390,8 +448,8 @@ const PAGE = {
     const context = `<div class="card res-context">
         <span class="rc-label">${U.icon('box')}${U.esc(t('res.context'))}</span>
         ${instances.length ? `<select class="select sm" data-change="resources.instance" aria-label="${U.esc(t('res.contextInstance'))}">${instances.map((x) => `<option value="${U.esc(x.id)}" ${inst && x.id === inst.id ? 'selected' : ''}>${U.esc(x.icon || '📦')} ${U.esc(x.name)} · ${U.esc(x.versionId)} · ${U.esc(U.loaderText(x.loader))}</option>`).join('')}</select>
-          <label class="check"><input type="checkbox" data-change="resources.bind" ${s.bindInstance ? 'checked' : ''}><span>${U.esc(t('res.bindInstance'))}</span></label>
-          ${inst ? `<span class="tiny faint">${U.esc(t('res.contextHint', { version: inst.versionId, loader: U.loaderLabel(inst.loader?.type === 'vanilla' ? 'vanilla' : inst.loader?.type) }))}</span>` : ''}`
+          <label class="check"><input type="checkbox" data-change="resources.bind" ${s.bindInstance ? 'checked' : ''}><span>${U.esc(t(world ? 'res.worldBind' : 'res.bindInstance'))}</span></label>
+          ${inst && !world ? `<span class="tiny faint">${U.esc(t('res.contextHint', { version: inst.versionId, loader: U.loaderLabel(inst.loader?.type === 'vanilla' ? 'vanilla' : inst.loader?.type) }))}</span>` : ''}`
         : `<span class="tiny faint grow">${U.esc(t('res.noInstances'))}</span><button class="btn sm primary" data-action="instance.newWizard">${U.icon('plus')}${U.esc(t('res.createInstance'))}</button>`}
       </div>`;
 
@@ -407,7 +465,7 @@ const PAGE = {
           ${s.query && !s.favOnly ? `<button class="icon-btn sm clear" data-action="resources.clearSearch" aria-label="${U.esc(t('common.clear'))}">${U.icon('x')}</button>` : ''}</div>
         <select class="select" data-change="resources.sort" aria-label="${U.esc(t('res.sortLabel'))}" ${s.favOnly ? 'disabled' : ''}>${sortOptions.map(([v, l]) => `<option value="${v}" ${s.sort === v ? 'selected' : ''}>${U.esc(l)}</option>`).join('')}</select>
         <input class="input" style="width:126px" type="text" list="res-gameversions" autocomplete="off" spellcheck="false" data-focus="res-gameversion" data-change="resources.gameVersion" placeholder="${U.esc(t('res.gameVersion'))}" value="${U.esc(s.gameVersion)}" aria-label="${U.esc(t('res.gameVersion'))}" ${s.favOnly ? 'disabled' : ''}>
-        <select class="select" data-change="resources.loader" aria-label="${U.esc(t('res.loaderFilter'))}" ${s.favOnly ? 'disabled' : ''}>${loaderOpts.map(([v, l]) => `<option value="${v}" ${s.loader === v ? 'selected' : ''}>${U.esc(l)}</option>`).join('')}</select>
+        ${world ? '' : `<select class="select" data-change="resources.loader" aria-label="${U.esc(t('res.loaderFilter'))}" ${s.favOnly ? 'disabled' : ''}>${loaderOpts.map(([v, l]) => `<option value="${v}" ${s.loader === v ? 'selected' : ''}>${U.esc(l)}</option>`).join('')}</select>`}
         <datalist id="res-gameversions">${['1.21.4','1.21.1','1.21','1.20.6','1.20.4','1.20.1','1.19.4','1.19.2','1.18.2','1.16.5','1.12.2','1.8.9'].concat(instances.map((x) => x.versionId)).filter((v, i, a) => v && a.indexOf(v) === i).map((v) => `<option value="${U.esc(v)}"></option>`).join('')}</datalist>
       </div>
       <div class="rt-row">
@@ -419,6 +477,7 @@ const PAGE = {
     </div>`;
 
     const stateLine = `<div class="res-state-line">
+      ${world && !s.favOnly ? `<span class="row gap-6">${U.icon('info')}${U.esc(t('res.worldSource'))}</span>` : ''}
       ${expandedShown ? `<span class="expanded">${U.icon('sparkles')}${U.esc(t('res.expandedLabel'))} <b>${U.esc(expandedShown)}</b></span>` : ''}
       ${s.notice ? `<span class="badge amber">${U.icon('info')}${U.esc(s.notice)}</span>` : ''}
       ${s.favOnly ? `<span class="badge rose">${U.icon('heart')}${U.esc(t('res.favMode'))}</span>` : ''}
@@ -466,7 +525,12 @@ const PAGE = {
 
   actions: {
     'res.open': (ctx, el) => { openResourceDetail(ctx, { source: el.dataset.source, projectId: el.dataset.projectId, projectType: el.dataset.projectType || 'mod' }); },
-    'resources.source': async (ctx, el) => { const s = getS(); const v = el.dataset.value || 'modrinth'; if (s.source === v) return; s.source = v; s.lastKey = ''; await runSearch(ctx, s, { reset: true }); },
+    'resource.translate': toggleSummary,
+    'resources.source': async (ctx, el) => {
+      const s = getS(); const v = el.dataset.value || 'modrinth'; if (s.source === v) return;
+      if (v === 'modrinth' && s.projectType === 'world') s.projectType = 'mod';
+      s.source = v; s.lastKey = ''; await runSearch(ctx, s, { reset: true });
+    },
     'resources.type': async (ctx, el) => {
       const s = getS(); const v = el.dataset.value || 'mod'; if (s.projectType === v) return;
       s.projectType = v; s.lastKey = '';
@@ -539,9 +603,9 @@ const PAGE = {
         } catch (err) { el.disabled = false; d.planError = err?.message || String(err); ctx.toast('error', d.planError); ctx.renderLayer(); }
         return;
       }
-      const rs = getS(); const instanceId = ctx.pickInstance(rs);
+      const instanceId = d.instanceId;
       if (!instanceId) { ctx.toast('warning', t('res.needInstanceShort')); return; }
-      d.instanceId = instanceId; d.planning = true; d.planError = ''; ctx.renderLayer();
+      d.planning = true; d.planError = ''; ctx.renderLayer();
       try {
         const plan = await api.call('resources.plan', { source: d.source, projectId: d.project.projectId, versionId: version.id, projectType: d.project.projectType || d.projectType, instanceId });
         if (state.layer?.data !== d) return;
@@ -558,14 +622,14 @@ const PAGE = {
     },
     'resource.installPlan': async (ctx, el) => {
       const d = state.layer?.data; const plan = d?.plan; if (!d || !plan) return;
-      const rs = getS(); const instanceId = ctx.pickInstance(rs);
+      const instanceId = d.instanceId;
       if (!instanceId) { ctx.toast('warning', t('res.needInstanceShort')); return; }
       const chosenOpt = new Set(Array.from(document.querySelectorAll('#layer-root input[data-plan-opt]:checked')).map((b) => b.dataset.planOpt));
       const items = [...(plan.items || []), ...(plan.optional || []).filter((it) => chosenOpt.has(it.key))];
       if (!items.length) { ctx.toast('warning', t('res.nothingToInstall')); return; }
       el.disabled = true;
       try {
-        const res = await api.call('resources.install', { instanceId, items });
+        const res = await api.call('resources.install', { instanceId, items, ...(d.projectType === 'world' ? {title: d.project.name} : {}) });
         ctx.toast('success', t('toast.installQueued', { count: res?.count ?? items.length }));
         ctx.closeLayer(); ctx.openLayer('tasks', {});
       } catch (err) { el.disabled = false; ctx.toast('error', err?.message || String(err)); ctx.renderLayer(); }

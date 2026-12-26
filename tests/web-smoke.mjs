@@ -45,3 +45,43 @@ console.log('PASS: 4 server categories and 9 engine choices');
 PAGES.appearance.changes['externalMusic.player'](ctx, { value: 'ceru' });
 assert.match(PAGES.appearance.render(ctx), /value="ceru" selected/);
 console.log('PASS: 4 locales, 6 themes, 11 wallpapers, external player selection, server consent and scope');
+
+const { api } = await import('../web/js/api.js');
+const instance = { id: 'target', name: 'World test', versionId: '1.21.1', loader: { type: 'fabric' } };
+Object.assign(ctx, { instanceById: () => instance, pickInstance: () => instance.id,
+  renderLayer() {}, isFavorite: () => false, rememberResource() {}, rerender() {} });
+state.boot.instances = [instance];
+let search, requests = 0;
+api.call = async (method, params) => {
+  if (method === 'resources.search') { search = params; return { hits: [] }; }
+  assert.equal(method, 'resources.translate');
+  requests++;
+  if (params.text === 'limit') throw { code: 'TRANSLATE_LIMIT' };
+  return { text: '<translated>', provider: 'MCIM' };
+};
+for (const { code } of LANGS) {
+  setLang(code); state.lang = code;
+  state.ui.resources = { bindInstance: true, loader: 'fabric' };
+  const page = PAGES.resources;
+  await page.load(ctx);
+  await page.actions['resources.type'](ctx, {dataset:{value:'world'}});
+  assert.equal(search.source, 'curseforge');
+  assert.equal(search.gameVersion, instance.versionId);
+  assert.ok(!search.loader && !page.render(ctx).includes('data-change="resources.loader"'));
+  const project = { source:'curseforge', projectType:'world', name:'Test', projectId:'1', summary:'original' };
+  const data = { project, projectType:'world', phase:'detail', instanceId:instance.id, versions:[], compatibleVersionIds:[] };
+  state.layer = { name:'resource-detail', data };
+  const detail = () => page.layers['resource-detail'].render(ctx, data);
+  const before = requests;
+  assert.ok(detail().includes('original') && detail().includes('resource.translate'));
+  assert.equal(requests, before);
+  await page.actions['resource.translate'](ctx);
+  assert.ok(detail().includes('&lt;translated&gt;') && !detail().includes('<translated>'));
+  await page.actions['resource.translate'](ctx);
+  assert.ok(detail().includes('original'));
+  assert.equal(requests, before+1);
+  project.summary='limit'; delete data.translation;
+  await page.actions['resource.translate'](ctx);
+  assert.ok(detail().includes('limit') && detail().includes(t('res.translateLimit')));
+}
+console.log('PASS: map filters and on-demand translation, escaping, toggle and quota feedback');

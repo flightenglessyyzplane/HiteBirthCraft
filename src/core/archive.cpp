@@ -98,6 +98,35 @@ std::vector<ZipEntry> ZipReader::List() const {
     return entries;
 }
 
+std::optional<std::vector<ZipEntry>> ZipReader::ListStrict(size_t maxEntries) const {
+    if (!open_) return std::nullopt;
+    auto count = mz_zip_reader_get_num_files(&impl_->zip);
+    if (count > maxEntries) return std::nullopt;
+    std::vector<ZipEntry> entries;
+    entries.reserve(count);
+    for (mz_uint i = 0; i < count; ++i) {
+        mz_zip_archive_file_stat s{};
+        if (!mz_zip_reader_file_stat(&impl_->zip, i, &s) || !s.m_is_supported || s.m_is_encrypted ||
+            (s.m_external_attr & FILE_ATTRIBUTE_REPARSE_POINT) || s.m_comp_size > bytes_.size()) return std::nullopt;
+        const auto type = (s.m_external_attr >> 16) & 0170000;
+        if (type && type != 0100000 && type != 0040000) return std::nullopt;
+        const auto length = mz_zip_reader_get_filename(&impl_->zip, i, nullptr, 0);
+        if (length <= 1 || length != std::strlen(s.m_filename) + 1) return std::nullopt;
+        entries.push_back({s.m_filename, s.m_uncomp_size, s.m_comp_size, s.m_is_directory != 0 || type == 0040000, i});
+    }
+    return entries;
+}
+
+bool ZipReader::StreamIndex(uint32_t index, const std::function<bool(const void*, size_t)>& sink) const {
+    if (!open_ || !sink) return false;
+    struct State { const std::function<bool(const void*, size_t)>& sink; } state{sink};
+    auto write = [](void* opaque, mz_uint64, const void* data, size_t size) -> size_t {
+        try { return static_cast<State*>(opaque)->sink(data, size) ? size : 0; }
+        catch (...) { return 0; } // Never unwind across the C decompressor.
+    };
+    return mz_zip_reader_extract_to_callback(&impl_->zip, index, write, &state, 0) != 0;
+}
+
 bool ZipReader::HasEntry(const std::string& name) const {
     if (!open_) return false;
     return mz_zip_reader_locate_file(&impl_->zip, name.c_str(), nullptr, 0) >= 0;

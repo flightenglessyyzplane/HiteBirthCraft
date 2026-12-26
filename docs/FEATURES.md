@@ -4,6 +4,8 @@
 
 | 需求 | 主要实现位置 | 状态 / 证据 |
 |---|---|---|
+| 地图搜索与下载 | `resources.cpp`、`world_import.cpp` | 实测 CurseForge 搜索、真实地图 ZIP 校验和隔离实例解压；回归覆盖同名、越界、链接、损坏和取消 |
+| 资源简介翻译 | `summary_translate.cpp`、`resources.js` | 实测 MCIM 简介、本地简繁转换、切回原文；MyMemory 实测限流分支，未验证成功返回 |
 | 多核心开服 | `servers.cpp`、`server_engines.cpp`、`forge_server.cpp`、`web/js/pages/servers.js` | **已实现**：四类九个入口，七种自动部署，详见[说明](SERVERS.md) |
 | 配置编辑与 FRP | `server_properties.cpp`、`frp.cpp` | **已实现**：26 项、修订冲突检测、自建 TCP 映射。离线测试使用模拟客户端，未验证第三方公网服务 |
 | 个性化扩展 | `appearance.js`、`base.css`、`music_bridge.cpp` | **已实现**：3 款新增主题、4 张方块风景、澜音/洛雪外部协议联动；非内置音源运行时 |

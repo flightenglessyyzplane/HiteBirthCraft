@@ -5,6 +5,7 @@
 #include "core/java.hpp"
 #include "core/java_manager.hpp"
 #include "core/music_bridge.hpp"
+#include "core/summary_translate.hpp"
 
 #include <windows.h>
 #include <commdlg.h>
@@ -27,7 +28,7 @@ struct Upload {
 
 namespace {
 
-const char* kAppVersion = "1.4.0";
+const char* kAppVersion = "1.5.0";
 
 std::string JsonString(const Json& obj, const char* key, const std::string& fallback = "") {
     if (!obj.is_object() || !obj.contains(key) || !obj[key].is_string()) return fallback;
@@ -1061,6 +1062,7 @@ Json App::HandleCall(const std::string& method, const Json& params) {
     }
 
     if (method == "resources.search") return resources_->Search(params);
+    if (method == "resources.translate") return TranslateSummary(params);
     if (method == "resources.details") return resources_->Details(params);
     if (method == "resources.plan") return resources_->Plan(params);
     if (method == "resources.install") {
