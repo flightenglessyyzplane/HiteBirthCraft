@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.6.0] - 2026-12-26
+
+- 新建实例时可直接选择 `.minecraft` 文件夹，或继续选择父文件夹自动创建 `.minecraft`；支持已存在的空 `.minecraft`，不覆盖非空存档，旧接口保持兼容。
+- 一键开服新增「安装文件夹」输入与文件夹选择器，可直接把服务端安装到所选空目录；默认 UUID 目录保持不变。
+- 自定义服务器位置在数据目录的 `server-locations.json` 中记录并在重启后加载；安装使用同盘暂存、校验后移入，失败清理不影响已有文件。服务器列表显示实际目录。
+- 同步更新 API 文档、开服教程、架构说明和测试；核心自测增至 110 项。
+
 ## [1.5.1] - 2026-12-26
 
 - 首页引导步骤与工具卡不再紧贴；三步引导等宽对齐，标准模式分组间隔 26 px，紧凑模式 20 px。
@@ -145,6 +152,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.6.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.3.0...v1.4.0

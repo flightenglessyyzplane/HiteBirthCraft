@@ -8,6 +8,10 @@
 .srv-stack, .srv-form { display: grid; gap: var(--gap); }
 .srv-form { gap: 13px; margin: 0; padding: 0; border: none; }
 .srv-form .input, .srv-form .select { width: 100%; min-width: 0; }
+.srv-dir-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.srv-dir-row .srv-dir-input { flex: 1 1 190px; width: auto; }
+.srv-dir-row .btn { flex: none; }
+.srv-dir-preview { min-width: 0; font-size: 11px; }
 .srv-tabs, .srv-engines, .srv-source {
   display: flex; gap: 4px; background: var(--field-bg); border-radius: var(--r-sm); padding: 4px;
 }
@@ -53,8 +57,10 @@
   flex: 1 1 224px; min-width: 0; text-align: left; background: none; border: 0; padding: 0;
 }
 .srv-info strong { font-size: 14px; overflow-wrap: anywhere; }
+.srv-info > span { min-width: 0; }
 .srv-info:hover strong { color: var(--accent); }
 .srv-info .srv-notice { display: block; }
+.srv-info .srv-path { display: block; margin-top: 3px; color: var(--text-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srv-info .srv-notice b { color: var(--text); }
 .srv-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .srv-actions { display: flex; flex-wrap: wrap; gap: 6px; }

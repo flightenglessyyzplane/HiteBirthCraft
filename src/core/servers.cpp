@@ -20,6 +20,7 @@ namespace hbc {
 namespace {
 
 constexpr auto kManifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+constexpr auto kLocationsFile = L"server-locations.json";
 constexpr size_t kLogLimit = 800;
 constexpr size_t kLineBytes = 1600;
 constexpr int kMaxJarBytes = 512 * 1024 * 1024;
@@ -60,8 +61,46 @@ bool PlainPath(const fs::path& path, bool directory) {
            bool(attrs & FILE_ATTRIBUTE_DIRECTORY) == directory;
 }
 
-bool ServerDirectory(const fs::path& dir) {
-    return IsUuid(PathUtf8(dir.filename())) && PlainPath(dir.parent_path(), true) && PlainPath(dir, true);
+std::string PathKey(const fs::path& path) {
+    auto key = ToLower(PathUtf8(path.lexically_normal()));
+    std::replace(key.begin(), key.end(), '/', '\\');
+    while (key.size() > 1 && key.back() == '\\' && !(key.size() == 3 && key[1] == ':')) key.pop_back();
+    return key;
+}
+
+bool IsSameOrInside(const fs::path& child, const fs::path& parent) {
+    const auto childKey = PathKey(child), parentKey = PathKey(parent);
+    return childKey == parentKey ||
+           (childKey.size() > parentKey.size() && childKey.starts_with(parentKey) &&
+            (parentKey.back() == '\\' || childKey[parentKey.size()] == '\\'));
+}
+
+bool HasServerMetadata(const fs::path& dir, const std::string& id) {
+    const auto meta = dir / L"server.json";
+    if (!PlainPath(dir, true) || !PlainPath(meta, false) || FileSize(meta) == 0 || FileSize(meta) > 128 * 1024) return false;
+    auto text = ReadText(meta);
+    if (!text) return false;
+    auto json = Json::parse(*text, nullptr, false);
+    if (!json.is_object()) return false;
+    auto it = json.find("id");
+    return it != json.end() && it->is_string() && it->get<std::string>() == id;
+}
+
+fs::path NormalizeServerFolder(const std::string& raw) {
+    if (raw.empty() || raw.size() > 32000 || raw.find('\0') != std::string::npos ||
+        raw.find_first_of("\r\n") != std::string::npos)
+        throw AppError("INVALID_INSTALL_DIR", "请输入有效的服务器安装文件夹路径");
+    auto native = U8Path(raw).native();
+    while (native.size() > 3 && (native.back() == L'\\' || native.back() == L'/')) native.pop_back();
+    auto input = fs::path(native).lexically_normal();
+    if (input.root_name().native().size() != 2 || !input.has_filename() ||
+        input.filename() == L"." || input.filename() == L"..")
+        throw AppError("INVALID_INSTALL_DIR", "请选择本机磁盘上的完整文件夹，例如 D:\\MinecraftServer");
+    std::error_code ec;
+    auto parent = fs::weakly_canonical(input.parent_path(), ec);
+    if (ec || !PlainPath(parent, true))
+        throw AppError("INSTALL_DIR_PARENT", "安装文件夹的上一级目录不存在或不可用");
+    return parent / input.filename();
 }
 
 void ImportCore(const fs::path& source, const fs::path& target, TaskContext& ctx) {
@@ -373,7 +412,8 @@ struct ServerManager::Server {
     }
 };
 
-ServerManager::ServerManager(fs::path dataDir) : root_(dataDir / L"servers"), frp_(std::make_unique<FrpManager>(dataDir)) {
+ServerManager::ServerManager(fs::path dataDir)
+    : dataDir_(std::move(dataDir)), root_(dataDir_ / L"servers"), frp_(std::make_unique<FrpManager>(dataDir_)) {
     if (EnsureDir(root_) && PlainPath(root_, true)) Load();
 }
 
@@ -398,33 +438,59 @@ ServerManager::~ServerManager() {
     }
 }
 
+std::shared_ptr<ServerManager::Server> ServerManager::LoadServerAt(const fs::path& dir, const std::string& expectedId) {
+    try {
+        if (!IsUuid(expectedId) || !PlainPath(dir, true) || !HasServerMetadata(dir, expectedId)) return nullptr;
+        auto text = ReadText(dir / L"server.json");
+        if (!text) return nullptr;
+        auto j = Json::parse(*text, nullptr, false);
+        auto s = std::make_shared<Server>(*frp_);
+        s->Configure(j);
+        s->build = TextField(j, "build");
+        s->id = expectedId;
+        s->dir = dir;
+        s->javaMajor = Number(j, "javaMajor", 8, 99);
+        s->jarSize = Number(j, "jarSize", 1, kMaxJarBytes);
+        s->sha1 = TextField(j, "sha1");
+        if (!IsSha1(s->sha1) || !PlainPath(s->EntryPoint(), false) ||
+            !PlainPath(dir / L"eula.txt", false) || !PlainPath(dir / L"server.properties", false)) return nullptr;
+        return s;
+    } catch (const std::exception&) {
+        // One corrupt or inaccessible installation must not prevent startup.
+        return nullptr;
+    }
+}
+
 void ServerManager::Load() {
     std::error_code ec;
     for (fs::directory_iterator it(root_, fs::directory_options::skip_permission_denied, ec);
          !ec && it != fs::directory_iterator(); it.increment(ec)) {
-        try {
-            const auto& dir = it->path();
-            auto file = dir / L"server.json";
-            if (!ServerDirectory(dir) || !PlainPath(file, false) || FileSize(file) > 128 * 1024) continue;
-            auto text = ReadText(file);
-            if (!text) continue;
-            auto j = Json::parse(*text, nullptr, false);
-            if (!j.is_object() || TextField(j, "id") != PathUtf8(dir.filename())) continue;
-            auto s = std::make_shared<Server>(*frp_);
-            s->Configure(j);
-            s->build = TextField(j, "build");
-            s->id = TextField(j, "id");
-            s->dir = dir;
-            s->javaMajor = Number(j, "javaMajor", 8, 99);
-            s->jarSize = Number(j, "jarSize", 1, kMaxJarBytes);
-            s->sha1 = TextField(j, "sha1");
-            if (!IsSha1(s->sha1) || !PlainPath(s->EntryPoint(), false) ||
-                !PlainPath(dir / L"eula.txt", false) || !PlainPath(dir / L"server.properties", false)) continue;
-            servers_.emplace(s->id, s);
-        } catch (const std::exception&) {
-            // One corrupt or inaccessible installation must not prevent startup.
+        const auto filename = PathUtf8(it->path().filename());
+        if (!IsUuid(filename)) continue;
+        if (auto s = LoadServerAt(it->path(), filename)) servers_.emplace(s->id, s);
+    }
+
+    // User-selected folders live outside the default root. Only this explicit
+    // registry can register them, and every entry is checked against server.json.
+    auto text = ReadText(dataDir_ / kLocationsFile);
+    if (!text || text->size() > 4 * 1024 * 1024) return;
+    auto index = Json::parse(*text, nullptr, false);
+    if (!index.is_object() || !index.contains("locations") || !index.at("locations").is_object()) return;
+    for (const auto& [id, value] : index.at("locations").items()) {
+        if (!IsUuid(id) || !value.is_string() || servers_.count(id)) continue;
+        auto path = U8Path(value.get<std::string>());
+        if (!path.is_absolute() || path.root_name().native().size() != 2 || !path.has_filename()) continue;
+        if (auto s = LoadServerAt(path, id)) {
+            servers_.emplace(id, s);
+            customLocations_.emplace(id, path);
         }
     }
+}
+
+bool ServerManager::SaveLocations() {
+    Json locations = Json::object();
+    for (const auto& [id, dir] : customLocations_) locations[id] = PathUtf8(dir);
+    return WriteTextAtomic(dataDir_ / kLocationsFile, Json{{"version", 1}, {"locations", locations}}.dump(2));
 }
 
 std::shared_ptr<ServerManager::Server> ServerManager::Find(const std::string& id) {
@@ -458,6 +524,8 @@ Json ServerManager::Create(const Json& input, TaskContext& ctx) {
     };
     if (!agreed("eulaAccepted") || !agreed("privacyAccepted"))
         throw AppError("CONSENT_REQUIRED", "下载服务端前必须分别明确同意 Minecraft EULA 与隐私说明");
+    if (input.contains("installDir") && !input.at("installDir").is_string())
+        throw AppError("INVALID_INSTALL_DIR", "服务器安装文件夹必须是路径文本");
     auto s = std::make_shared<Server>(*frp_);
     s->Configure(input);
     if (s->engine != "vanilla" && !agreed("coreAccepted"))
@@ -467,19 +535,51 @@ Json ServerManager::Create(const Json& input, TaskContext& ctx) {
         throw AppError("INVALID_ENGINE", "该核心仅支持官方自动安装");
     if (localJar.empty() && (s->engine == "mohist" || s->engine == "banner"))
         throw AppError("INVALID_FILE", "该核心需要选择可信的本地可运行 JAR");
-    auto release = ResolveRelease(s->version, ctx);
-    ctx.SetDetail("匹配 Java " + std::to_string(release.major));
-    s->javaMajor = release.major;
-    s->sha1 = release.sha1;
-    s->jarSize = release.size;
-    s->javaPath = SelectJava(root_.parent_path(), s->javaPath, s->javaMajor);
-    ctx.ThrowIfCancelled();
+
+    // Reserve one destination at a time. Custom folders and the default UUID folder
+    // share the same staged installation path so a failed download never leaves a
+    // half-installed server in the selected location.
+    std::lock_guard createLock(createMutex_);
+    const auto customFolder = Trim(TextField(input, "installDir"));
     s->id = GuidString();
-    s->dir = root_ / Wide(s->id);
     std::error_code ec;
-    if (!IsUuid(s->id) || !PlainPath(root_, true) || !fs::create_directory(s->dir, ec))
-        throw AppError("IO_ERROR", "无法创建独立服务端目录");
+    fs::path finalDir;
+    bool restoreEmptyFolder = false;
+    if (!customFolder.empty()) {
+        finalDir = NormalizeServerFolder(customFolder);
+        if (IsSameOrInside(finalDir, root_) || PathKey(finalDir) == PathKey(dataDir_))
+            throw AppError("INSTALL_DIR_RESERVED", "请选择启动器默认服务器目录之外的文件夹");
+        for (const auto& [existingId, existing] : servers_) {
+            if (IsSameOrInside(finalDir, existing->dir) || IsSameOrInside(existing->dir, finalDir))
+                throw AppError("INSTALL_DIR_RESERVED", "该文件夹与其他服务器目录重叠，请另选一个空文件夹");
+        }
+        const DWORD attrs = GetFileAttributesW(finalDir.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES) {
+            const bool plainEmptyDirectory = (attrs & FILE_ATTRIBUTE_DIRECTORY) &&
+                !(attrs & FILE_ATTRIBUTE_REPARSE_POINT) && fs::is_empty(finalDir, ec) && !ec;
+            if (!plainEmptyDirectory)
+                throw AppError("INSTALL_DIR_NOT_EMPTY", "所选服务器安装文件夹必须为空，以免覆盖现有文件");
+            restoreEmptyFolder = true;
+        }
+    } else {
+        if (!PlainPath(root_, true)) throw AppError("IO_ERROR", "无法访问启动器服务器目录");
+        finalDir = root_ / Wide(s->id);
+    }
+    if (!IsUuid(s->id) || !PlainPath(finalDir.parent_path(), true))
+        throw AppError("IO_ERROR", "无法访问服务器安装位置");
+    auto stagingDir = finalDir.parent_path() / (L".hbc-server-install-" + Wide(GuidString()));
+    if (!fs::create_directory(stagingDir, ec) || ec)
+        throw AppError("IO_ERROR", "无法在所选位置创建服务端安装目录");
+    s->dir = stagingDir;
+    bool moved = false;
     try {
+        auto release = ResolveRelease(s->version, ctx);
+        ctx.SetDetail("匹配 Java " + std::to_string(release.major));
+        s->javaMajor = release.major;
+        s->sha1 = release.sha1;
+        s->jarSize = release.size;
+        s->javaPath = SelectJava(root_.parent_path(), s->javaPath, s->javaMajor);
+        ctx.ThrowIfCancelled();
         auto jar = s->dir / L"server.jar";
         if (s->engine == "vanilla") {
             DownloadJar(jar, release, ctx);
@@ -510,10 +610,34 @@ Json ServerManager::Create(const Json& input, TaskContext& ctx) {
             !WriteTextAtomic(s->dir / L"server.json", s->Metadata().dump(2)))
             throw AppError("IO_ERROR", "无法写入服务端设置");
         ctx.ThrowIfCancelled();
+        if (restoreEmptyFolder && !RemoveDirectoryW(finalDir.c_str()))
+            throw AppError("INSTALL_DIR_NOT_EMPTY", "所选安装文件夹不再为空，请检查后重试");
+        if (!MoveFileExW(stagingDir.c_str(), finalDir.c_str(), 0)) {
+            if (restoreEmptyFolder) CreateDirectoryW(finalDir.c_str(), nullptr);
+            throw AppError("IO_ERROR", "无法把服务端移动到所选安装文件夹，请检查权限或磁盘空间");
+        }
+        moved = true;
+        s->dir = finalDir;
+        if (!PlainPath(s->EntryPoint(), false)) throw AppError("SERVER_INVALID", "安装后的服务端文件不可用");
+        if (!customFolder.empty()) {
+            customLocations_[s->id] = finalDir;
+            try {
+                if (!SaveLocations()) throw AppError("IO_ERROR", "无法保存服务器安装位置");
+            } catch (...) {
+                customLocations_.erase(s->id);
+                throw;
+            }
+        }
         std::lock_guard lock(mutex_);
         servers_.emplace(s->id, s);
     } catch (...) {
-        if (ServerDirectory(s->dir)) RemoveTreeQuiet(s->dir);
+        if (!moved) {
+            if (PlainPath(stagingDir, true)) RemoveTreeQuiet(stagingDir);
+        } else {
+            if (!customFolder.empty()) customLocations_.erase(s->id);
+            if (PlainPath(finalDir, true)) RemoveTreeQuiet(finalDir);
+            if (restoreEmptyFolder) fs::create_directory(finalDir, ec);
+        }
         throw;
     }
     ctx.SetDetail("启动服务端 · " + s->engine);
@@ -531,7 +655,7 @@ Json ServerManager::StartServer(const std::shared_ptr<Server>& s, TaskContext* c
     s->process.reset();
     frp_->Stop(s->id);
     auto jar = s->EntryPoint();
-    if (!ServerDirectory(s->dir) || !PlainPath(jar, false) || !PlainPath(s->dir / L"eula.txt", false) ||
+    if (!HasServerMetadata(s->dir, s->id) || !PlainPath(jar, false) || !PlainPath(s->dir / L"eula.txt", false) ||
         !PlainPath(s->dir / L"server.properties", false) || FileSize(jar) != s->jarSize || Sha1File(jar) != s->sha1)
         throw AppError("SERVER_INVALID", "服务端目录、配置或官方文件校验失败");
     // Creation has already selected and probed the runtime in this task.
@@ -553,7 +677,7 @@ Json ServerManager::Stop(const std::string& id) {
 Json ServerManager::Properties(const Json& input) {
     auto s = Find(TextField(input, "id"));
     std::lock_guard operation(s->operation);
-    if (!ServerDirectory(s->dir) || !PlainPath(s->dir / L"server.properties", false))
+    if (!HasServerMetadata(s->dir, s->id) || !PlainPath(s->dir / L"server.properties", false))
         throw AppError("INVALID_PATH", "配置文件路径无效");
     if (input.contains("changes") && s->process && WaitForSingleObject(s->process.get(), 0) != WAIT_OBJECT_0)
         throw AppError("SERVER_RUNNING", "请先停止服务器并等待保存完成，再修改配置");
@@ -586,7 +710,7 @@ Json ServerManager::Logs(const std::string& id, size_t after) {
 
 Json ServerManager::OpenFolder(const std::string& id) {
     auto s = Find(id);
-    if (!ServerDirectory(s->dir)) throw AppError("INVALID_PATH", "服务端路径无效");
+    if (!HasServerMetadata(s->dir, s->id)) throw AppError("INVALID_PATH", "服务端路径无效");
     auto opened = ShellExecuteW(nullptr, L"open", s->dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(opened) <= 32) throw AppError("OPEN_FOLDER_FAILED", "无法打开服务端目录");
     return {{"ok", true}, {"id", id}};

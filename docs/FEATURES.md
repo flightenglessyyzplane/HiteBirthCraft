@@ -4,6 +4,7 @@
 
 | 需求 | 主要实现位置 | 状态 / 证据 |
 |---|---|---|
+| 自由选择安装位置 | `app_api.cpp`、`servers.cpp`、`instances.js`、`servers.js` | **实测**：文件夹选择器、精确/父文件夹模式、空目录保护及自定义位置注册；核心自测 110 项 |
 | 地图搜索与下载 | `resources.cpp`、`world_import.cpp` | 实测 CurseForge 搜索、真实地图 ZIP 校验和隔离实例解压；回归覆盖同名、越界、链接、损坏和取消 |
 | 资源简介翻译 | `summary_translate.cpp`、`resources.js` | 实测 MCIM 简介、本地简繁转换、切回原文；MyMemory 实测限流分支，未验证成功返回 |
 | 多核心开服 | `servers.cpp`、`server_engines.cpp`、`forge_server.cpp`、`web/js/pages/servers.js` | **已实现**：四类九个入口，七种自动部署，详见[说明](SERVERS.md) |

@@ -26,6 +26,15 @@ function rerenderIf(ctx, routes) {
 }
 
 /* ============================================================ wizard */
+export function isDirectMinecraftPath(value) {
+  const clean = String(value || '').trim().replace(/[\\/]+$/, '');
+  return /(?:^|[\\/])\.minecraft$/i.test(clean);
+}
+export function chosenMinecraftDir(value) {
+  const clean = String(value || '').trim().replace(/[\\/]+$/, '');
+  if (!clean) return '';
+  return isDirectMinecraftPath(clean) ? clean : `${clean}\\.minecraft`;
+}
 function wizardDefaults(preset = {}) {
   return {
     step: preset.versionId ? 1 : 0, name: '', icon: '📦', category: '', favorite: false,
@@ -120,7 +129,7 @@ function wizardBody(ctx) {
         <label class="check"><input type="checkbox" data-change="wizard.customDirEnabled" ${w.customDirEnabled ? 'checked' : ''}><span>${U.esc(t('wizard.customDirEnable'))}</span></label>
         ${w.customDirEnabled ? `<div class="row gap-8 mt-12 wrap"><input class="input mono grow" id="wz-parent-dir" type="text" data-focus="wz-parent-dir" data-input="wizard.parentDir" value="${U.esc(w.parentDir || '')}" placeholder="${U.esc(t('wizard.parentDirPlaceholder'))}" spellcheck="false" autocomplete="off"><button type="button" class="btn" data-action="wizard.chooseParentDir">${U.icon('folder')}${U.esc(t('common.browse'))}</button></div>
           <div class="hint mt-8">${U.esc(t('wizard.customDirHint'))}</div>
-          <div class="path-box mt-8"><span class="grow" data-wizard-dir-preview>${U.esc(w.parentDir ? (w.parentDir.replace(/[\\/]+$/, '') + '\\.minecraft') : t('wizard.parentDirNotChosen'))}</span></div>
+          <div class="path-box mt-8"><span class="grow" data-wizard-dir-preview>${U.esc(chosenMinecraftDir(w.parentDir) || t('wizard.parentDirNotChosen'))}</span></div>
           <div class="info-box mt-8">${U.icon('shield')}<div>${U.esc(t('wizard.savesIndependent'))}</div></div>`
           : `<div class="hint mt-8">${U.esc(t('wizard.defaultDirHint'))}</div>`}
       </div>
@@ -179,7 +188,7 @@ function wizardBody(ctx) {
       <div class="summary-row"><span class="sr-k">${U.icon('edit')}${U.esc(t('wizard.summary.name'))}</span><span class="sr-v">${U.esc(w.icon || '📦')} ${U.esc(w.name.trim())}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('layers')}${U.esc(t('wizard.summary.version'))}</span><span class="sr-v">${U.esc(w.selectedVersion)} ${U.versionTypeBadge(w.selectedVersionType)}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('puzzle')}${U.esc(t('wizard.summary.loader'))}</span><span class="sr-v">${U.esc(loaderText)}</span></div>
-      <div class="summary-row"><span class="sr-k">${U.icon('folder')}${U.esc(t('wizard.summary.gameDir'))}</span><span class="sr-v">${U.esc(w.customDirEnabled ? (w.parentDir.trim().replace(/[\\/]+$/, '') + '\\.minecraft') : t('wizard.summary.defaultGameDir'))}${w.customDirEnabled ? ' · ' + U.esc(t('wizard.savesIsolatedBadge')) : ''}</span></div>
+      <div class="summary-row"><span class="sr-k">${U.icon('folder')}${U.esc(t('wizard.summary.gameDir'))}</span><span class="sr-v">${U.esc(w.customDirEnabled ? chosenMinecraftDir(w.parentDir) : t('wizard.summary.defaultGameDir'))}${w.customDirEnabled ? ' · ' + U.esc(t('wizard.savesIsolatedBadge')) : ''}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('tag')}${U.esc(t('wizard.summary.category'))}</span><span class="sr-v">${U.esc(w.category.trim() || '—')}</span></div>
       <div class="summary-row"><span class="sr-k">${U.icon('star')}${U.esc(t('wizard.summary.favorite'))}</span><span class="sr-v">${U.esc(w.favorite ? t('common.yes') : t('common.no'))}</span></div>
     </div>
@@ -733,8 +742,9 @@ const PAGE = {
       try {
         const payload = { name: w.name.trim(), versionId: w.selectedVersion, versionType: w.selectedVersionType || 'release', loader, icon: w.icon || '📦', category: (w.category || '').trim(), favorite: !!w.favorite };
         if (w.customDirEnabled && !w.parentDir.trim()) { w.creating = false; w.error = t('wizard.parentDirRequired'); w.step = 0; ctx.renderLayer(); return; }
+        const chosen = chosenMinecraftDir(w.parentDir);
         const res = w.customDirEnabled
-          ? await api.call('instances.createCustom', { ...payload, parentDir: w.parentDir.trim() })
+          ? await api.call('instances.createCustom', { ...payload, ...(isDirectMinecraftPath(w.parentDir) ? { gameDir: chosen } : { parentDir: w.parentDir.trim() }) })
           : await api.call('instances.create', payload);
         if (res?.instance) upsertInstance(res.instance);
         ctx.renderShell(); if (state.route !== 'settings' && state.route !== 'appearance') ctx.renderMain();
@@ -751,7 +761,7 @@ const PAGE = {
     'wizard.parentDir': (ctx, el) => {
       const w = ui('wizard'); w.parentDir = el.value;
       const preview = document.querySelector('[data-wizard-dir-preview]');
-      if (preview) preview.textContent = el.value.trim() ? (el.value.trim().replace(/[\\/]+$/, '') + '\\.minecraft') : t('wizard.parentDirNotChosen');
+      if (preview) preview.textContent = chosenMinecraftDir(el.value) || t('wizard.parentDirNotChosen');
     },
     'wizard.versionQuery': (ctx, el) => {
       const w = ui('wizard'); w.versionQuery = el.value;

@@ -1,5 +1,5 @@
 {
-  "version": "bd88f05dcab5",
+  "version": "8d8c3d0136cb",
   "files": [
     {
       "id": 1000,
@@ -112,7 +112,7 @@
     {
       "id": 1018,
       "path": "css/servers.css",
-      "size": 4791,
+      "size": 5215,
       "kind": "web"
     },
     {
@@ -142,25 +142,25 @@
     {
       "id": 1023,
       "path": "js/i18n/en-US.js",
-      "size": 66552,
+      "size": 66663,
       "kind": "web"
     },
     {
       "id": 1024,
       "path": "js/i18n/ja-JP.js",
-      "size": 55896,
+      "size": 56101,
       "kind": "web"
     },
     {
       "id": 1025,
       "path": "js/i18n/zh-CN.js",
-      "size": 65692,
+      "size": 65842,
       "kind": "web"
     },
     {
       "id": 1026,
       "path": "js/i18n/zh-TW.js",
-      "size": 37313,
+      "size": 37466,
       "kind": "web"
     },
     {
@@ -214,7 +214,7 @@
     {
       "id": 1035,
       "path": "js/pages/instances.js",
-      "size": 72346,
+      "size": 72735,
       "kind": "web"
     },
     {
@@ -232,7 +232,7 @@
     {
       "id": 1038,
       "path": "js/pages/servers.js",
-      "size": 23230,
+      "size": 26594,
       "kind": "web"
     },
     {

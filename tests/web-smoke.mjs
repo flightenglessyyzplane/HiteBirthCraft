@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 globalThis.window = { addEventListener() {} };
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem() {}, setItem() {} } });
-globalThis.document = { addEventListener() {}, documentElement: {}, querySelector() { return null; } };
+globalThis.document = { addEventListener() {}, documentElement: {}, querySelector() { return null; }, getElementById() { return null; } };
 const { PAGES } = await import('../web/js/pages/index.js');
 const { state, bootSettingsDefaults } = await import('../web/js/store.js');
 const { LANGS, setLang, t } = await import('../web/js/i18n.js');
@@ -85,3 +85,57 @@ for (const { code } of LANGS) {
   assert.ok(detail().includes('limit') && detail().includes(t('res.translateLimit')));
 }
 console.log('PASS: map filters and on-demand translation, escaping, toggle and quota feedback');
+
+const { chosenMinecraftDir, isDirectMinecraftPath } = await import('../web/js/pages/instances.js');
+assert.equal(chosenMinecraftDir('D:\\Games\\MyWorld'), 'D:\\Games\\MyWorld\\.minecraft');
+assert.equal(chosenMinecraftDir('D:\\Games\\MyWorld\\.minecraft\\'), 'D:\\Games\\MyWorld\\.minecraft');
+assert.ok(isDirectMinecraftPath('d:/worlds/.Minecraft'));
+assert.ok(!isDirectMinecraftPath('D:\\Games\\.minecraft-backup'));
+assert.equal(chosenMinecraftDir('   '), '');
+Object.assign(ctx, { openLayer() {}, renderShell() {}, toast() {}, renderMain() {}, renderLayer() {} });
+state.route = 'instances';
+state.boot.instances = [];
+let captured;
+api.call = async (method, params) => {
+  if (method === 'instances.createCustom') { captured = params; return { taskId: 't1' }; }
+  if (method === 'versions.list') return { versions: [] };
+  throw new Error('Unexpected call: ' + method);
+};
+PAGES.instances.actions['instance.newWizard'](ctx, { dataset: { customDir: '1' } });
+{
+  const w = state.ui.wizard;
+  Object.assign(w, { step: 3, name: '路径测试', selectedVersion: '1.21.1', versionType: 'release', loaderType: 'vanilla', loaderVersion: '', parentDir: 'D:\\Games\\MyWorld\\.minecraft', creating: false });
+  const html = PAGES.instances.layers['new-instance'].render(ctx);
+  assert.ok(html.includes('D:\\Games\\MyWorld\\.minecraft'));
+  await PAGES.instances.actions['wizard.create'](ctx);
+  assert.equal(captured.gameDir, 'D:\\Games\\MyWorld\\.minecraft');
+  assert.equal(captured.parentDir, undefined);
+  assert.equal(w.error, '');
+  w.creating = false; w.step = 3; w.parentDir = 'D:\\Games\\MyWorld';
+  await PAGES.instances.actions['wizard.create'](ctx);
+  assert.equal(captured.parentDir, 'D:\\Games\\MyWorld');
+  assert.equal(captured.gameDir, undefined);
+}
+console.log('PASS: direct .minecraft selection and legacy parent-folder request');
+
+let folderRequest;
+api.call = async (method, params) => {
+  if (method === 'app.chooseFolder') { folderRequest = { method, ...params }; return { cancelled: false, path: 'E:\\Servers\\MyServer' }; }
+  if (method === 'servers.create') { captured = params; return { taskId: 't2' }; }
+  throw new Error('Unexpected call: ' + method);
+};
+await PAGES.servers.actions['srv.kind'](ctx, { dataset: { kind: 'vanilla' } });
+await PAGES.servers.actions['srv.chooseDir'](ctx);
+assert.equal(folderRequest.method, 'app.chooseFolder');
+let html = PAGES.servers.render(ctx);
+assert.ok(html.includes('id="srv-install-dir"') && html.includes('E:\\Servers\\MyServer'));
+assert.ok(html.includes('data-action="srv.chooseDir"'));
+for (const [key, value] of [['name', '路径服务器'], ['version', '1.21.1'], ['port', '25565'], ['maxRamMb', '1024'], ['installDir', ' E:\\Servers\\MyServer ']]) {
+  PAGES.servers.inputs['srv.field'](ctx, { dataset: { key }, value });
+}
+PAGES.servers.changes['srv.check'](ctx, { dataset: { key: 'eulaAccepted' }, checked: true });
+PAGES.servers.changes['srv.check'](ctx, { dataset: { key: 'privacyAccepted' }, checked: true });
+await PAGES.servers.actions['srv.create'](ctx);
+assert.equal(captured.installDir, 'E:\\Servers\\MyServer');
+assert.equal(captured.version, '1.21.1');
+console.log('PASS: folder picker renders and sends exact server installation directory');

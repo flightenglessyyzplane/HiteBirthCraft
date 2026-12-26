@@ -1,5 +1,11 @@
 # Hite Birth Craft Launcher — WebView ⇄ C++ 桥接契约
 
+### 1.6 自由选择安装位置
+
+- `instances.createCustom` 可传 `gameDir`（绝对路径且文件夹名为 `.minecraft`）直接使用该目录；或沿用 `parentDir`，在其下新建 `.minecraft`。直接选择的目录不存在时会创建（父目录可自动创建）；若已存在则必须是普通空目录，否则返回 `GAME_DIR_EXISTS`。任一方式都会检查 `GAME_DIR_IN_USE`，不会覆盖已有存档。
+- `servers.create` 可传可选 `installDir`（本机磁盘绝对路径）。省略或空字符串仍安装到数据目录 `servers/<id>`；指定时直接使用该文件夹，若存在必须为空普通目录，不能与默认服务器根目录或任何已有服务器重叠。文件夹不存在时将在其已存在的父目录下创建。`INVALID_INSTALL_DIR`、`INSTALL_DIR_PARENT`、`INSTALL_DIR_NOT_EMPTY`、`INSTALL_DIR_RESERVED` 表示校验失败。
+- `servers.list` 返回的 `directory` 为实际安装目录；自定义目录记录在数据目录的 `server-locations.json`，启动时验证 `server.json` 的 ID 后才加载。默认目录及旧记录无需迁移。
+
 ### 1.5 地图与简介翻译
 
 - `resources.search/details/plan` 支持 `projectType:'world'`，使用 CurseForge Worlds（classId 17），仅按游戏版本判断，不使用模组加载器过滤。`resources.resolveUrl` 识别 `/minecraft/worlds/<slug>`。
@@ -82,7 +88,7 @@ type Instance = {
   loader: { type: "vanilla"|"fabric"|"forge"|"neoforge"|"quilt"|"cleanroom"|"labymod"; version: string };
   loaderVersionId: string;              // 空串表示仅原版；否则为实际启动的派生版本 id
   gameDir: string;                      // 实例隔离目录（绝对路径；默认为 instances/<id>/.minecraft）
-  gameDirMode: "default" | "custom";   // custom = 用户自选父目录下的新 .minecraft
+  gameDirMode: "default" | "custom";   // custom = 用户自选 .minecraft 或父目录下新建的 .minecraft
   savesIsolated: boolean;               // 每个实例独立 saves；v1.2.0 新实例为 true
   createdAt: string; updatedAt: string; lastPlayed: string; // ISO 或 ""
   favorite: boolean; category: string; tags: string[]; icon: string; // icon 是 emoji 或短文本
@@ -176,7 +182,7 @@ type Bootstrap = {
 | `versions.meta` | `{ versionId: string }` | `{ id, type, mainClass, javaMajor, assets: string, librariesCount, sizeHint, releaseTime }` |
 | `instances.list` | `{}` | `Instance[]` |
 | `instances.create` | `{ name, versionId, versionType?, loader?: {type, version}, icon?, category?, favorite? }` | `{ instance: Instance, taskId: string }`（立即返回；后台安装，完成后 `task.updated`，失败会回写 `installing=false`） |
-| `instances.createCustom` | `{ name, versionId, versionType?, loader?: {type, version}, icon?, category?, favorite?, parentDir }` | `{ instance, taskId, gameDir }`：在 `parentDir\.minecraft` 创建全新游戏目录并绑定实例；目标已存在时抛 `GAME_DIR_EXISTS`（不会覆盖）；存档 / 模组 / 配置独立 |
+| `instances.createCustom` | `{ name, versionId, versionType?, loader?: {type, version}, icon?, category?, favorite?, parentDir?, gameDir? }` | `{ instance, taskId, gameDir }`：`gameDir` 直接指定以 `.minecraft` 结尾的目录；或传 `parentDir` 使用 `parentDir\.minecraft`。已存在的目录必须为空，非空抛 `GAME_DIR_EXISTS`；不会覆盖存档 |
 | `java.catalog` | `{ majors?: number[], imageType?: "jre"\|"jdk" }` | `{ imageType, items: [{ major, available, version, releaseName, filename, size, checksum, mirrorUrl, officialUrl, ... }] }`；Adoptium 最新 Temurin 资产，单项失败返回 `{available:false,error}` |
 | `java.install` | `{ major, imageType?: "jre"\|"jdk", instanceId?: string, setDefault?: boolean }` | `{ taskId, major, imageType }`；后台下载（SHA-256 校验）、解压到 `<dataDir>/java/temurin-<major>-<type>`，成功时将实例 / 全局 `javaPath` 指向它并推送 `java.installed` |
 | `instances.update` | `{ id, patch: Partial<Instance> }` | `{ instance: Instance, instances: Instance[] }` |

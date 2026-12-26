@@ -11,7 +11,7 @@ namespace hbc {
 
 namespace {
 
-const char* kJavaApiUserAgent = "HiteBirthCraft/1.5.1 (Windows launcher; Java download)";
+const char* kJavaApiUserAgent = "HiteBirthCraft/1.6.0 (Windows launcher; Java download)";
 const char* kAdoptiumApi = "https://api.adoptium.net/v3/assets/latest/";
 
 std::optional<Json> TryParseJson(const std::string& text) {

@@ -28,7 +28,7 @@ struct Upload {
 
 namespace {
 
-const char* kAppVersion = "1.5.1";
+const char* kAppVersion = "1.6.0";
 
 std::string JsonString(const Json& obj, const char* key, const std::string& fallback = "") {
     if (!obj.is_object() || !obj.contains(key) || !obj[key].is_string()) return fallback;
@@ -855,28 +855,56 @@ Json App::HandleCall(const std::string& method, const Json& params) {
         loader["type"] = loaderType;
         loader["version"] = loaderType == "vanilla" ? "" : loaderVersion;
 
-        std::string parentRaw = Trim(params.value("parentDir", ""));
-        if (parentRaw.empty()) throw AppError("PARENT_DIR_REQUIRED", "请选择要在其中创建 .minecraft 的文件夹");
+        if (params.contains("gameDir") && !params.at("gameDir").is_string())
+            throw AppError("INVALID_PARAMS", "游戏目录必须是文件夹路径文本");
+        const std::string gameDirRaw = Trim(params.value("gameDir", ""));
+        const std::string parentRaw = Trim(params.value("parentDir", ""));
+        if (gameDirRaw.empty() && parentRaw.empty())
+            throw AppError("PARENT_DIR_REQUIRED", "请选择 .minecraft 文件夹或其父文件夹");
         std::error_code ec;
-        fs::path parent = U8Path(parentRaw);
-        if (parent.is_relative()) parent = fs::absolute(parent, ec);
-        parent = parent.lexically_normal();
-        if (!fs::exists(parent, ec)) {
-            fs::create_directories(parent, ec);
-            if (ec) throw AppError("GAME_DIR_CREATE_FAILED", "无法访问或创建所选文件夹：" + parentRaw);
-        }
-        if (!fs::is_directory(parent, ec)) throw AppError("INVALID_PARAMS", "所选路径不是文件夹");
-        auto canonicalParent = fs::weakly_canonical(parent, ec);
-        if (!ec) parent = canonicalParent;
-        const fs::path gameDir = parent / L".minecraft";
-        if (fs::exists(gameDir, ec)) {
-            throw AppError("GAME_DIR_EXISTS", "所选文件夹下已存在 .minecraft 文件夹。为避免覆盖现有存档，请选择其他文件夹。");
+        fs::path gameDir;
+        if (!gameDirRaw.empty()) {
+            auto native = U8Path(gameDirRaw).native();
+            while (native.size() > 3 && (native.back() == L'\\' || native.back() == L'/')) native.pop_back();
+            gameDir = fs::path(native).lexically_normal();
+            if (gameDir.is_relative()) gameDir = fs::absolute(gameDir, ec);
+            if (ec || gameDir.root_name().native().size() != 2 || !IEquals(PathUtf8(gameDir.filename()), ".minecraft"))
+                throw AppError("INVALID_PARAMS", "请选择命名为 .minecraft 的游戏目录，例如 D:\\Games\\.minecraft");
+            auto parent = gameDir.parent_path();
+            if (!fs::exists(parent, ec)) {
+                fs::create_directories(parent, ec);
+                if (ec) throw AppError("GAME_DIR_CREATE_FAILED", "无法访问或创建游戏目录：" + gameDirRaw);
+            }
+            if (!fs::is_directory(parent, ec)) throw AppError("INVALID_PARAMS", "游戏目录的上一级不是文件夹");
+            auto canonicalParent = fs::weakly_canonical(parent, ec);
+            if (!ec) gameDir = canonicalParent / L".minecraft";
+        } else {
+            fs::path parent = U8Path(parentRaw);
+            if (parent.is_relative()) parent = fs::absolute(parent, ec);
+            parent = parent.lexically_normal();
+            if (!fs::exists(parent, ec)) {
+                fs::create_directories(parent, ec);
+                if (ec) throw AppError("GAME_DIR_CREATE_FAILED", "无法访问或创建所选文件夹：" + parentRaw);
+            }
+            if (!fs::is_directory(parent, ec)) throw AppError("INVALID_PARAMS", "所选路径不是文件夹");
+            auto canonicalParent = fs::weakly_canonical(parent, ec);
+            if (!ec) parent = canonicalParent;
+            gameDir = parent / L".minecraft";
+            if (fs::exists(gameDir, ec))
+                throw AppError("GAME_DIR_EXISTS", "所选文件夹下已存在 .minecraft 文件夹。为避免覆盖现有存档，请选择其他文件夹。");
         }
         const std::string gameDirLower = ToLower(PathUtf8(gameDir));
         for (const auto& existing : store_->ListInstances()) {
             if (ToLower(existing.value("gameDir", "")) == gameDirLower) {
                 throw AppError("GAME_DIR_IN_USE", "该 .minecraft 文件夹已绑定到实例：" + existing.value("name", ""));
             }
+        }
+        if (!gameDirRaw.empty() && fs::exists(gameDir, ec)) {
+            const DWORD attrs = GetFileAttributesW(gameDir.c_str());
+            if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY) || (attrs & FILE_ATTRIBUTE_REPARSE_POINT))
+                throw AppError("GAME_DIR_EXISTS", "所选 .minecraft 路径不是普通文件夹，请改选其他位置。");
+            if (!fs::is_empty(gameDir, ec) || ec)
+                throw AppError("GAME_DIR_EXISTS", "所选 .minecraft 文件夹已有内容。为避免覆盖存档，请选择空的 .minecraft 文件夹或其他父文件夹。");
         }
         std::string versionType = params.value("versionType", "release");
         auto inst = store_->CreateInstance(params.value("name", ""), versionId, versionType, loader, params.value("icon", "🌿"),

@@ -22,6 +22,11 @@ const words = {
   local: ['本地 JAR','本機 JAR','Local JAR','ローカル JAR'],
   pick: ['选择服务端 JAR','選擇伺服器 JAR','Choose server JAR','サーバー JAR を選択'],
   jar: ['请选择与游戏版本匹配且能独立运行的服务端 JAR。不支持安装器或依赖启动脚本的核心。','請選擇符合遊戲版本且能獨立執行的伺服器 JAR。不支援安裝程式或依賴啟動指令碼的核心。','Choose a standalone server JAR for this game version. Installers and builds that require startup scripts are not supported.','ゲームのバージョンに合った単体で実行できるサーバー JAR を選んでください。インストーラーや起動スクリプトが必要なものは非対応です。'],
+  location: ['安装文件夹','安裝資料夾','Install folder','インストール先'],
+  chooseLocation: ['选择安装文件夹','選擇安裝資料夾','Choose install folder','インストール先を選択'],
+  locationPlaceholder: ['留空使用默认位置，或选择空文件夹','留空使用預設位置，或選擇空資料夾','Blank for the default; or choose an empty folder','空欄で既定の場所、または空のフォルダーを選択'],
+  locationHint: ['可自由选择服务器文件的安装文件夹，必须为空文件夹；留空则使用启动器默认位置。','可自由選擇伺服器檔案的安裝資料夾，必須為空；留空則使用啟動器預設位置。','Choose the exact folder for server files. It must be empty. Leave blank for the launcher default.','サーバーファイルのインストール先を自由に選択できます。空のフォルダーが必要です。空欄ならランチャーの既定の場所です。'],
+  defaultLocation: ['默认位置：启动器服务器目录下自动创建的文件夹','預設位置：啟動器伺服器目錄下自動建立的資料夾','Default: a generated folder under the launcher server directory','既定：ランチャーのサーバーディレクトリ内に自動作成されるフォルダー'],
   accept: ['我同意所选第三方核心的许可条款，并信任其来源及运行的代码','我同意所選第三方核心的授權條款，並信任其來源及執行的程式碼','I accept the third-party license and trust the source and code of this server software.','選択した外部コアのライセンスに同意し、配布元と実行コードを信頼します'],
   trust: ['请确认第三方许可与信任声明。','請確認第三方授權與信任聲明。','Confirm the third-party license and trust statement.','外部コアのライセンスと信頼性を確認してください。'],
   import: ['导入并启动','匯入並啟動','Import and start','取り込んで起動'],
@@ -48,13 +53,17 @@ const autoOnly = engine => engine === 'vanilla' || usesInstaller(engine);
 const drafts = Object.fromEntries(Object.entries(categories).map(([key, group]) => [key, {
   name: 'HBC Server', version: '', port: '25565', maxRamMb: '2048', lan: false,
   eulaAccepted: false, privacyAccepted: false, coreAccepted: false,
-  engine: group.engines[0], local: false, jarPath: '',
+  engine: group.engines[0], local: false, jarPath: '', installDir: '',
 }]));
 let category = 'vanilla', form = drafts.vanilla, panel = 'logs';
 const links = { eulaAccepted: 'https://www.minecraft.net/en-us/eula', privacyAccepted: 'https://privacy.microsoft.com/privacystatement' };
 let versions = [], servers = [], selected = '', lines = [], after = 0, timer, generation = 0, busy = false;
 const statusIndex = { starting: 19, running: 20, stopping: 21, stopped: 22, exited: 23 };
 const requiresJar = engine => ['mohist', 'banner'].includes(engine);
+function defaultServerLocation() {
+  const base = String(state.boot.system?.dataDir || '').trim().replace(/[\\/]+$/, '');
+  return base ? `${base}\\servers` : '';
+}
 function select(id) {
   if (selected !== id) { selected = id; lines = []; after = 0; }
 }
@@ -87,7 +96,8 @@ function listHtml() {
         <span class="srv-mark">${icon(selected === s.id ? 'check' : 'server')}</span>
         <span><span class="row wrap"><strong>${esc(s.name)}</strong>${statusHtml(s)}</span>
           <span class="srv-notice"><b>${esc(engineName(s.engine || 'vanilla'))}</b>${s.build ? ` · ${esc(s.build)}` : ''} · ${esc(s.version)}</span>
-          <span class="srv-notice">${s.lan ? 'LAN' : '127.0.0.1'}:${esc(s.port)} · ${esc(s.maxRamMb)} MB</span></span>
+          <span class="srv-notice">${s.lan ? 'LAN' : '127.0.0.1'}:${esc(s.port)} · ${esc(s.maxRamMb)} MB</span>
+          <span class="srv-notice srv-path" title="${esc(s.directory || '')}">${icon('folder')} ${esc(s.directory || '')}</span></span>
       </button><div class="srv-actions">${active ? button('stop','stop',l[15]) : button('start','play',l[14])}${button('logs','terminal',l[17])}${button('openFolder','folder',l[16])}</div></div>`;
   }).join('') || `<div class="srv-empty">${icon('server')}${l[13]}</div>`;
 }
@@ -154,6 +164,15 @@ function creationHtml() {
     ${optionsHtml()}
     ${field('name',l[2],'maxlength="32"')}
     <label class="field"><span class="label">${l[3]}</span><input class="input" list="srv-versions" value="${esc(form.version)}" data-input="srv.field" data-key="version" data-focus="srv-version" placeholder="1.21.1"><datalist id="srv-versions">${versions.map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist></label>
+    <div class="field">
+      <label class="label" for="srv-install-dir">${icon('folder')} ${word('location')}</label>
+      <div class="srv-dir-row">
+        <input class="input mono grow srv-dir-input" id="srv-install-dir" type="text" spellcheck="false" autocomplete="off" data-focus="srv-installDir" data-input="srv.field" data-key="installDir" value="${esc(form.installDir)}" placeholder="${esc(word('locationPlaceholder'))}" aria-label="${esc(word('location'))}">
+        <button type="button" class="btn" data-action="srv.chooseDir">${icon('folder')}${word('chooseLocation')}</button>
+      </div>
+      <div class="path-box srv-dir-preview mt-8"><span class="grow ellipsis" data-srv-dir-preview title="${esc(form.installDir.trim() || defaultServerLocation())}">${esc(form.installDir.trim() || defaultServerLocation() || word('locationPlaceholder'))}</span></div>
+      <div class="hint mt-8">${word('locationHint')}</div>
+    </div>
     <div class="srv-notice">${l[25]}</div>
     <div class="srv-pair">${field('port',l[4],'type="number" min="1" max="65535"')}${field('maxRamMb',l[5],'type="number" min="512" max="65536"')}</div>
     <div class="srv-network">${[false,true].map((lan,i) => `<label class="check"><input type="radio" name="srv-access" data-change="srv.access" value="${lan}" ${form.lan === lan ? 'checked' : ''}>${l[i+6]}</label>`).join('')}</div>
@@ -193,7 +212,14 @@ export default {
     <div class="srv-stack"><section class="card pad"><div class="card-title">${icon('server')}${l[12]}</div><div data-srv-list>${listHtml()}</div></section>
     <section class="card pad srv-console" data-srv-details data-key="${esc(detailsKey(server))}" ${server ? '' : 'hidden'}>${detailsHtml(server)}</section></div></div>`;
   },
-  inputs: { ...propertiesInputs, ...frpInputs, 'srv.field': (_,el) => { form[el.dataset.key] = el.value; } },
+  inputs: { ...propertiesInputs, ...frpInputs, 'srv.field': (_,el) => {
+    form[el.dataset.key] = el.value;
+    if (el.dataset.key === 'installDir') {
+      const value = el.value.trim() || defaultServerLocation() || word('locationPlaceholder');
+      const preview = document.querySelector('[data-srv-dir-preview]');
+      if (preview) { preview.textContent = value; preview.title = value; }
+    }
+  } },
   changes: {
     ...propertiesChanges, ...frpChanges,
     'srv.check': (_,el) => { form[el.dataset.key] = el.checked; },
@@ -213,6 +239,17 @@ export default {
     'srv.source': (_,el) => {
       const local = el.dataset.source === 'local';
       if (!busy && form.local !== local && !autoOnly(form.engine) && !requiresJar(form.engine)) setSource(form.engine, local);
+    },
+    'srv.chooseDir': async (ctx) => {
+      if (busy) return;
+      try {
+        const res = await api.call('app.chooseFolder', { title: word('chooseLocation') });
+        if (res && !res.cancelled && res.path) {
+          form.installDir = res.path;
+          updateCreation();
+          document.getElementById('srv-install-dir')?.focus({ preventScroll: true });
+        }
+      } catch (e) { ctx.toast('error', e.message); }
     },
     'srv.jar': async (ctx,el) => {
       if (busy || !form.local) return;
@@ -254,8 +291,9 @@ export default {
       busy = true; updateCreation();
       try {
         const { local, jarPath, ...params } = form;
-        await api.call('servers.create', { ...params, version: form.version.trim(), port, maxRamMb, ...(local ? { jarPath } : {}) });
+        await api.call('servers.create', { ...params, version: form.version.trim(), installDir: form.installDir.trim(), port, maxRamMb, ...(local ? { jarPath } : {}) });
         form.coreAccepted = form.eulaAccepted = form.privacyAccepted = form.lan = false;
+        form.installDir = '';
         if (state.route === 'servers') ctx.openLayer('tasks', {});
       } catch (e) { ctx.toast('error', e.message); }
       finally { busy = false; updateCreation(); }

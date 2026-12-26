@@ -288,6 +288,70 @@ int main() {
         Check(stopped && !servers.Tunnel(Json{{"id",id},{"action","status"}}).at("running").get<bool>(),
               "No tunnel for stopped server");
     }
+    {
+        // Installation folders are validated before any network request.
+        ServerManager pathValidator(root / L"folder-validation");
+        TaskContext context;
+        auto rejects = [&](const Json& extra, const std::string& expectedCode) {
+            Json input{{"name", "folder-check"}, {"version", "1.21.1"},
+                       {"eulaAccepted", true}, {"privacyAccepted", true}};
+            for (const auto& [key, value] : extra.items()) input[key] = value;
+            try { pathValidator.Create(input, context); }
+            catch (const AppError& e) { return e.code == expectedCode; }
+            return false;
+        };
+        Check(rejects(Json{{"installDir", "relative-server-folder"}}, "INVALID_INSTALL_DIR"),
+              "Reject relative server installation folder before network access");
+        auto occupied = root / L"occupied-server-install";
+        EnsureDir(occupied);
+        WriteTextAtomic(occupied / L"keep.txt", "user data");
+        Check(rejects(Json{{"installDir", PathUtf8(occupied)}}, "INSTALL_DIR_NOT_EMPTY") &&
+              ReadText(occupied / L"keep.txt").value_or("") == "user data",
+              "Reject non-empty server folder and leave its files unchanged");
+        Check(rejects(Json{{"installDir", PathUtf8(root / L"folder-validation" / L"servers" / L"nested")}}, "INSTALL_DIR_RESERVED"),
+              "Keep the default server root separate from custom installations");
+        Check(pathValidator.List()["servers"].empty(), "No server is registered after rejected install locations");
+    }
+    {
+        auto dataDir = root / L"custom-location-manager";
+        auto customDir = root / L"AnyPlace" / L"我的服务器";
+        auto customId = GuidString();
+        EnsureDir(customDir);
+        WriteTextAtomic(customDir / L"server.jar", "custom-folder-fixture");
+        WriteTextAtomic(customDir / L"eula.txt", "# synthetic fixture");
+        WriteTextAtomic(customDir / L"server.properties", "motd=custom-folder-fixture\n");
+        Json meta{{"id", customId}, {"name", "custom folder fixture"}, {"version", "1.21.1"},
+                  {"port", 25574}, {"javaMajor", 21}, {"jarSize", FileSize(customDir / L"server.jar")},
+                  {"sha1", Sha1File(customDir / L"server.jar")}};
+        WriteTextAtomic(customDir / L"server.json", meta.dump());
+        auto invalidId = GuidString();
+        auto invalidDir = root / L"invalid-server-location";
+        EnsureDir(invalidDir);
+        WriteTextAtomic(invalidDir / L"server.json", meta.dump()); // wrong id for this registry entry
+        Json locations{{customId, PathUtf8(customDir)}, {invalidId, PathUtf8(invalidDir)},
+                       {GuidString(), PathUtf8(root / L"missing-folder")}};
+        WriteTextAtomic(dataDir / L"server-locations.json", Json{{"version", 1}, {"locations", locations}}.dump());
+        ServerManager customServers(dataDir);
+        auto list = customServers.List()["servers"];
+        bool foundCustom = false;
+        if (list.size() == 1 && list[0].value("id", "") == customId)
+            foundCustom = list[0].value("directory", "") == PathUtf8(customDir);
+        Check(foundCustom, "Reload a server directly from its user-selected installation folder");
+        Check(customServers.Properties(Json{{"id", customId}}).at("values").value("motd", "") == "custom-folder-fixture",
+              "Open properties for a server in a custom folder");
+        ServerManager reopened(dataDir);
+        Check(reopened.List()["servers"].size() == 1, "Custom server location persists after restart");
+    }
+    {
+        auto directStore = std::make_shared<Store>(root / L"direct-game-dir-store");
+        directStore->Load();
+        auto customGame = root / L"MyGames" / L".minecraft";
+        EnsureDir(customGame);
+        auto direct = directStore->CreateInstance("direct game dir", "1.21.1", "release",
+                                                  Json{{"type", "vanilla"}, {"version", ""}}, "🌿", "test", false, PathUtf8(customGame));
+        Check(direct.value("gameDirMode", "") == "custom" && ToLower(direct.value("gameDir", "")) == ToLower(PathUtf8(customGame)) &&
+              fs::exists(customGame / L"saves"), "Use an exact user-selected .minecraft directory");
+    }
     auto inst = store->CreateInstance("测试实例", "1.21.1", "release", Json{{"type", "fabric"}, {"version", "0.16.0"}}, "🌿", "冒险", true);
     Check(!inst.value("id", "").empty() && fs::exists(store->GameDir(inst.value("id", ""))), "CreateInstance creates isolated game directory");
     std::string instanceId = inst.value("id", "");
