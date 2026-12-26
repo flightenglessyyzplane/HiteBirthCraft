@@ -32,6 +32,8 @@ jobs:
           install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
 
       - name: Build, test and stage single-file launcher
+        env:
+          HBC_PUBLIC_MS_CLIENT_ID: ${{ vars.HBC_PUBLIC_MS_CLIENT_ID }}
         shell: pwsh
         run: ./scripts/build.ps1 -MsysRoot "${{ steps.msys2.outputs.msys2-location }}" -Zip
 
@@ -41,5 +43,5 @@ jobs:
           name: HiteBirthCraft-win64
           if-no-files-found: error
           path: |
-            dist/HiteBirthCraft.exe
-            dist/HiteBirthCraft-1.2.0-win64.zip
+            dist/HiteBirthCraft/HiteBirthCraft.exe
+            dist/HiteBirthCraft-*-win64.zip

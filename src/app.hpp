@@ -8,6 +8,7 @@
 #include "core/modpacks.hpp"
 #include "core/mods.hpp"
 #include "core/resources.hpp"
+#include "core/servers.hpp"
 #include "core/store.hpp"
 #include "core/tasks.hpp"
 #include "core/util.hpp"
@@ -50,6 +51,7 @@ private:
     int height_ = 900;
 
     std::shared_ptr<Store> store_;
+    std::shared_ptr<ServerManager> servers_;
     std::shared_ptr<TaskManager> tasks_;
     std::shared_ptr<Versions> versions_;
     std::shared_ptr<Mods> mods_;

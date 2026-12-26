@@ -263,7 +263,7 @@ Json Launcher::BuildLaunchSpec(const std::string& instanceId) {
         {"user_properties", "{}"},
         {"natives_directory", PathUtf8(nativesDir)},
         {"launcher_name", "HiteBirthCraft"},
-        {"launcher_version", "1.2.0"},
+        {"launcher_version", "1.3.0"},
         {"library_directory", PathUtf8(shared / L"libraries")},
         {"classpath_separator", ";"},
         {"classpath", Join(classpath, ";")},
@@ -345,7 +345,7 @@ Json Launcher::BuildLaunchSpec(const std::string& instanceId) {
     }
     finalJvm.push_back("-Djava.library.path=" + PathUtf8(nativesDir));
     finalJvm.push_back("-Dminecraft.launcher.brand=HiteBirthCraft");
-    finalJvm.push_back("-Dminecraft.launcher.version=1.2.0");
+    finalJvm.push_back("-Dminecraft.launcher.version=1.3.0");
 
     // Yggdrasil / Yggdrasil Connect need authlib-injector as a Java agent.
     if (accountType == "yggdrasil" || accountType == "yggdrasil_connect") {

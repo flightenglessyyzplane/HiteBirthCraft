@@ -90,12 +90,19 @@ std::vector<uint8_t> HexDecode(const std::string& hex) {
 
 void SendLoopbackPage(SOCKET client, const std::string& status, const std::string& title, const std::string& message,
                       bool success) {
-    std::string html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" +
+    std::string logo;
+    auto resource = FindResourceW(nullptr, MAKEINTRESOURCEW(102), RT_RCDATA);
+    if (resource) {
+        auto bytes = static_cast<const uint8_t*>(LockResource(LoadResource(nullptr, resource)));
+        if (bytes) logo = "<img width='56' height='56' alt='' src='data:image/svg+xml;base64," +
+                          Base64Encode(bytes, SizeofResource(nullptr, resource)) + "'>";
+    }
+    std::string html = std::string("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Hite Birth Craft Launcher · ") +
                        title + "</title><style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:radial-gradient(1200px 600px at 20% 10%,#15354a,#070b17 65%);color:#eaf4f7;font-family:'Segoe UI','Microsoft YaHei UI',sans-serif}.card{max-width:520px;padding:40px 44px;border-radius:26px;background:rgba(16,28,44,.78);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 80px rgba(0,0,0,.45);text-align:center}.badge{width:66px;height:66px;margin:0 auto 18px;border-radius:20px;display:grid;place-items:center;background:" +
                        std::string(success ? "#78e0d0" : "#ff8c95") +
                        ";color:#08131c;font-size:34px;font-weight:800}h1{font-size:24px;margin:0 0 12px}p{line-height:1.75;color:#b5cad7;margin:0}.brand{margin-top:22px;font-size:12px;letter-spacing:.14em;color:#7b98ab}</style></head><body><div class=\"card\"><div class=\"badge\">" +
-                       std::string(success ? "✓" : "!") + "</div><h1>" + title + "</h1><p>" + message +
-                       "</p><div class=\"brand\">HITE BIRTH CRAFT · MICROSOFT LOGIN</div></div></body></html>";
+                       logo + "</div><h1>" + title + "</h1><p>" + message +
+                       "</p><div class=\"brand\">Hite Birth Craft Launcher · Microsoft 登录</div></div></body></html>";
     std::string response = "HTTP/1.1 " + status + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " +
                            std::to_string(html.size()) + "\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n" + html;
     send(client, response.data(), (int)response.size(), 0);
@@ -235,6 +242,9 @@ Json Accounts::MsStart(const Json& params) {
         if (const char* env = std::getenv("HBC_MS_CLIENT_ID")) clientId = Trim(env ? env : "");
     }
     if (clientId.empty()) clientId = Trim(settings.value("microsoftClientId", ""));
+#ifdef HBC_PUBLIC_MS_CLIENT_ID
+    if (clientId.empty()) clientId = HBC_PUBLIC_MS_CLIENT_ID;
+#endif
     if (clientId.empty()) clientId = BuiltInMsClientId();
     // PCL CE 2.15.x ships this built-in public client for the device-code flow. Its
     // Azure app registration does not accept a localhost redirect URI, so the browser
@@ -819,7 +829,7 @@ bool Accounts::EnsureAuthlibInjector() {
 
 Json Accounts::LoadAuthlibMetadata(const std::string& server, const std::string& clientIdOverride, Json& oidcMeta,
                                    Json& apiMeta, std::string& serverName) {
-    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.2.0"}}, 25000);
+    auto apiRes = HttpGet(server, {{"Accept", "application/json"}, {"User-Agent", "HiteBirthCraft/1.3.0"}}, 25000);
     auto parsedApi = TryParseJson(apiRes.body);
     if (!apiRes.ok() || !parsedApi || !parsedApi->is_object())
         throw AppError("YGG_SERVER_UNREACHABLE", "无法访问验证服务器或它不是有效的 authlib-injector API：" + server);

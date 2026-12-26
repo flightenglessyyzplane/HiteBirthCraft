@@ -79,6 +79,9 @@ const PAGE = {
           <div class="settings-col">
             <section class="card set-card">
               <div class="set-head"><span class="sh-ico">${U.icon('sliders')}</span><div><h3>${U.esc(t('settings.integrationTitle'))}</h3><p>${U.esc(t('settings.integrationDesc'))}</p></div></div>
+              <label class="field mt-12"><span class="label">${U.esc(t('settings.msClientId'))} · ${U.esc(t('common.optional'))}</span>
+                <input class="input mono" name="f-msClientId" data-input="settings.dirty" data-focus="set-ms-client" value="${U.esc(s.microsoftClientId || '')}" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+                <span class="hint">${U.esc(t('acct.ms.registration'))}</span></label>
               ${switchRow('f-smtcEnabled', t('settings.smtc'), t('settings.smtcDesc'), s.smtcEnabled !== false)}
               ${switchRow('f-checkUpdatesOnStart', t('settings.checkUpdates'), t('settings.checkUpdatesDesc'), s.checkUpdatesOnStart !== false)}
               ${switchRow('f-showSnapshots', t('settings.showSnapshots'), t('settings.showSnapshotsDesc'), !!s.showSnapshots)}
@@ -130,7 +133,13 @@ const PAGE = {
       if (!Number.isFinite(min) || min < 128 || !Number.isFinite(max) || max < 256) { ctx.toast('warning', t('settings.badMemory')); return; }
       if (min > max) { ctx.toast('warning', t('inst.memoryOrder')); return; }
       if (!Number.isInteger(threads) || threads < 1 || threads > 32) { ctx.toast('warning', t('settings.badThreads')); return; }
+      const microsoftClientId = String(val(form, 'f-msClientId') || '').trim();
+      if (microsoftClientId && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(microsoftClientId)) {
+        ctx.toast('warning', `${t('settings.msClientId')}: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`);
+        return;
+      }
       const patch = {
+        microsoftClientId,
         memoryMinMb: Math.round(min), memoryMaxMb: Math.round(max), autoMemory: !!val(form, 'f-autoMemory'),
         javaPath: String(val(form, 'f-javaPath') || '').trim(), javaWindow: val(form, 'f-javaWindow') === 'java' ? 'java' : 'javaw',
         jvmArgs: String(val(form, 'f-jvmArgs') || ''), gameArgs: String(val(form, 'f-gameArgs') || ''),

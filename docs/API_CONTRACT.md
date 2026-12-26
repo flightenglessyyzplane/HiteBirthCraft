@@ -1,5 +1,12 @@
 # Hite Birth Craft Launcher — WebView ⇄ C++ 桥接契约
 
+### 1.3 新增接口
+
+- `servers.create {name,version,port,maxRamMb,javaPath,lan,eulaAccepted,privacyAccepted}` → `{taskId}`。两项确认均须为 `true`，创建后自动启动。默认 `port=25565`、`lan=false`。
+- `servers.list {}` → `{servers}`；`servers.start` / `servers.stop` / `servers.openFolder` 接收 `{id}`。`servers.logs {id,after}` → `{lines:[{index,text}],next,truncated}`，下一次传 `after=next`。
+- `music.bridge {action:'status'}` → `{lx:boolean,ceru:boolean}`；`{player:'lx'|'ceru',action:'prev'|'toggle'|'next'}` 或 `{player:'lx',action:'search',query}` → `{dispatched:true,player,action}`，表示系统接收指令，不保证已经播放。
+- `settings.update` 的 `theme` 增加 `fresh`、`cyberpunk`、`blossom`；`backgroundPreset` 增加 `voxel-dawn`、`voxel-falls`、`voxel-pines`、`voxel-night`。
+
 前端与原生核心只通过 `window.chrome.webview` 通信，不允许直接访问网络（头像/封面图片除外）。
 
 ```js

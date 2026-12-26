@@ -191,7 +191,7 @@ Json Store::UpdateSettings(const Json& patch) {
     if (mx < mn) mx = mn;
     updated["memoryMinMb"] = mn;
     updated["memoryMaxMb"] = mx;
-    static const std::vector<std::string> allowedThemes = {"dark", "light", "system"};
+    static const std::vector<std::string> allowedThemes = {"dark", "light", "system", "fresh", "cyberpunk", "blossom"};
     static const std::vector<std::string> allowedLayouts = {"sidebar", "rail", "top"};
     static const std::vector<std::string> allowedLanguages = {"zh-CN", "en-US", "zh-TW", "ja-JP"};
     if (std::find(allowedThemes.begin(), allowedThemes.end(), updated.value("theme", "")) == allowedThemes.end())

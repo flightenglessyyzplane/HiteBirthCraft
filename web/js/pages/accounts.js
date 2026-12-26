@@ -120,7 +120,7 @@ function codeStepHtml(ctx, d, kind) {
       <div class="code-actions"><button class="btn sm" data-action="account.copyCode">${U.icon('copy')}${U.esc(t('auth.copyCode'))}</button><button class="btn sm primary" data-action="account.openVerify">${U.icon('external')}${U.esc(t('auth.openVerify'))}</button></div>
     </div>`;
   return `<div>
-    <div class="row gap-12 mb-12"><span class="emoji-av sm" style="background:rgba(var(--accent-rgb),.15)">${U.icon(kind === 'ms' ? 'shield' : 'server')}</span><div><div class="strong" style="font-size:14px">${U.esc(title)}</div><div class="tiny faint">${U.esc(d.serverName ? t('acct.ygg.atServer', { server: d.serverName }) : t('acct.ms.deviceFlow'))}</div></div></div>
+    <div class="row gap-12 mb-12">${kind === 'ms' ? '<img src="assets/icon.svg" width="44" height="44" alt="">' : U.icon('server')}<div><div class="strong" style="font-size:14px">${kind === 'ms' ? 'Hite Birth Craft Launcher' : U.esc(title)}</div><div class="tiny faint">${U.esc(d.serverName ? t('acct.ygg.atServer', { server: d.serverName }) : title)}</div></div></div>
     <div class="auth-steps">${steps.map((s, i) => `<div class="auth-step"><span class="n">${i + 1}</span><span>${U.esc(s)}</span></div>`).join('')}</div>
     ${codeBlock}
     <div class="row between wrap gap-8 mt-8">
@@ -156,7 +156,7 @@ function addLayerRender(ctx, d) {
   } else if (d.step === 'microsoft') {
     title = t('acct.ms.title'); sub = t('acct.ms.sub');
     body = `<div class="auth-steps"><div class="auth-step"><span class="n">1</span><span>${U.esc(t('acct.ms.intro1'))}</span></div><div class="auth-step"><span class="n">2</span><span>${U.esc(t('acct.ms.intro2'))}</span></div><div class="auth-step"><span class="n">3</span><span>${U.esc(t('acct.ms.intro3'))}</span></div></div>
-      <div class="success-box mb-12">${U.icon('check-circle')}<div>${U.esc(t('acct.ms.builtInReady'))}</div></div>
+      <div class="info-box mb-12"><img src="assets/icon.svg" width="40" height="40" alt=""><div><strong>Hite Birth Craft Launcher</strong><br>${U.esc(t('acct.ms.registration'))}</div></div>
       ${errBox}
       <div class="info-box">${U.icon('info')}<div>${U.esc(t('acct.ms.privacyNote'))}</div></div>`;
     const customOauth = !!(state.settings.microsoftClientId || '').trim();

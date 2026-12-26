@@ -61,13 +61,14 @@ function resolvedTheme(s) {
     try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
     catch { return 'dark'; }
   }
-  return s.theme === 'light' ? 'light' : 'dark';
+  return ['light', 'fresh'].includes(s.theme) ? 'light' : 'dark';
 }
 
 function applyAppearance() {
   const s = state.settings || bootSettingsDefaults();
   const theme = resolvedTheme(s);
   root.dataset.theme = theme;
+  root.dataset.preset = s.theme || 'dark';
   root.dataset.layout = ['sidebar', 'rail', 'top'].includes(s.layout) ? s.layout : 'sidebar';
   root.dataset.density = s.density === 'compact' ? 'compact' : 'comfortable';
   const accent = /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : '#62e3c5';
@@ -352,7 +353,7 @@ LAYERS.command = {
 function navGroups() {
   return [
     { label: t('nav.group.play'), items: [['home', 'home'], ['instances', 'box'], ['versions', 'layers'], ['resources', 'grid'], ['mods', 'puzzle']] },
-    { label: t('nav.group.social'), items: [['accounts', 'user'], ['friends', 'users']] },
+    { label: t('nav.group.social'), items: [['accounts', 'user'], ['friends', 'users'], ['servers', 'server']] },
     { label: t('nav.group.system'), items: [['diagnostics', 'activity'], ['appearance', 'palette'], ['settings', 'settings']] },
   ];
 }

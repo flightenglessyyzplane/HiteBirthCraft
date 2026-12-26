@@ -1,6 +1,9 @@
 // 日本語 (ja-JP) — ナビゲーション・ページタイトル・主要 UI を日本語化。
 // 未翻訳のキーは英語 (en-US) にフォールバックします。
 export default {
+  'nav.servers': 'サーバー', 'appear.theme.fresh': 'ミント', 'appear.theme.cyberpunk': 'サイバーパンク', 'appear.theme.blossom': '夜桜',
+  'bg.voxel-dawn': 'ブロックの朝', 'bg.voxel-falls': '峡谷の滝', 'bg.voxel-pines': '松林と山並み', 'bg.voxel-night': '星降る夜',
+  'acct.ms.registration': 'Microsoft の画面には登録アプリの名前とアイコンが表示されます。互換クライアントは PCL CE です。独自アプリの場合は登録名を確認してください。',
   'nav.home': 'ホーム', 'nav.instances': 'インスタンス', 'nav.versions': 'バージョン', 'nav.resources': 'リソース', 'nav.mods': 'MOD と MOD パック',
   'nav.accounts': 'アカウント', 'nav.friends': 'フレンドと LAN', 'nav.diagnostics': '診断とメンテナンス', 'nav.appearance': '外観', 'nav.settings': '設定',
   'nav.primary': 'メインナビゲーション', 'nav.group.play': 'プレイ', 'nav.group.social': 'ソーシャル', 'nav.group.system': 'システム',

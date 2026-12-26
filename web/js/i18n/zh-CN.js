@@ -1,5 +1,8 @@
 // 简体中文 (zh-CN) — complete table.
 export default {
+  'nav.servers': '一键开服', 'appear.theme.fresh': '小清新', 'appear.theme.cyberpunk': '赛博朋克', 'appear.theme.blossom': '暮樱',
+  'bg.voxel-dawn': '方块晨光', 'bg.voxel-falls': '飞瀑峡谷', 'bg.voxel-pines': '松林远山', 'bg.voxel-night': '方块星夜',
+  'acct.ms.registration': '微软授权页显示注册应用的名称和图标。默认兼容客户端会显示 PCL CE；使用自有应用时，请核对注册名称再授权。',
   // ------------------------------------------------------------ navigation
   'nav.home': '首页', 'nav.instances': '实例', 'nav.versions': '版本库', 'nav.resources': '资源',
   'nav.mods': '模组与整合包', 'nav.accounts': '账户', 'nav.friends': '好友联机', 'nav.diagnostics': '诊断维护',

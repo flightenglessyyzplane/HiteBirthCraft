@@ -101,10 +101,10 @@ bool OpenOnce(const std::string& method, const std::wstring& url, const std::str
     std::wstring path(comps.lpszUrlPath, comps.dwUrlPathLength);
     if (comps.dwExtraInfoLength > 0) path += std::wstring(comps.lpszExtraInfo, comps.dwExtraInfoLength);
     if (path.empty()) path = L"/";
-    raw.session = WinHttpOpen(L"HiteBirthCraft/1.2.0 (Windows; WebView2 Launcher)", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    raw.session = WinHttpOpen(L"HiteBirthCraft/1.3.0 (Windows; WebView2 Launcher)", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                               WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!raw.session)
-        raw.session = WinHttpOpen(L"HiteBirthCraft/1.2.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+        raw.session = WinHttpOpen(L"HiteBirthCraft/1.3.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                                   WINHTTP_NO_PROXY_BYPASS, 0);
     if (!raw.session) {
         err = "无法初始化网络会话: " + Utf8(Win32ErrorText(GetLastError()));
@@ -134,7 +134,7 @@ bool OpenOnce(const std::string& method, const std::wstring& url, const std::str
         if (IEquals(k, "Connection")) hasConnection = true;
         headerText += Wide(k) + L": " + Wide(v) + L"\r\n";
     }
-    if (!hasUA) headerText += L"User-Agent: HiteBirthCraft/1.2.0 (Windows; WebView2 Launcher)\r\n";
+    if (!hasUA) headerText += L"User-Agent: HiteBirthCraft/1.3.0 (Windows; WebView2 Launcher)\r\n";
     if (!hasAccept) headerText += L"Accept: */*\r\n";
     if (!hasConnection) headerText += L"Connection: close\r\n";
     WinHttpAddRequestHeaders(raw.request, headerText.c_str(), (DWORD)-1,

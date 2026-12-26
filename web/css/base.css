@@ -83,6 +83,37 @@ html[data-theme="light"] {
 }
 html[data-density="compact"] { --pad-x: 26px; --card-pad: 16px; --gap: 12px; --tb-h: 46px; --r-xl: 22px; }
 html[data-layout="rail"] { --side-w: 78px; }
+html[data-preset="fresh"] {
+  --text:#123f39; --text-2:#315e58; --text-3:#4d716c;
+  --glass-rgb:240,255,249; --glass-2-rgb:229,252,242; --shade-rgb:192,239,221;
+  --surface-solid:#effff8; --surface-strong:rgba(237,255,247,.94); --surface-soft:#1684680c;
+  --border:#257e672d; --border-strong:#257e6759; --nav-active-bg:#d4fae8da; --hover:#16846817;
+  --sky:#2863a1; --green:#147653; --gold:#885011; --rose:#ae4563; --red:#bc344b;
+  --r-lg:26px; --r-xl:32px;
+}
+html[data-preset="cyberpunk"] {
+  --text:#f2f5ff; --text-2:#b8c6f3; --text-3:#a096cf;
+  --glass-rgb:10,5,32; --glass-2-rgb:24,10,49; --shade-rgb:13,0,42;
+  --surface-solid:#110927; --surface-soft:#bc74ff12; --field-bg:#060719a8;
+  --border:#51eaff45; --border-strong:#ff56c58a; --hover:#ee45ff22; --nav-active-bg:#c900df29;
+  --rose:#ff63d5; --sky:#57f5ff; --gold:#ffef67; --violet:#c4a1ff;
+  --inner-hi:inset 0 1px 0 #6bebff40; --shadow-sm:0 3px 16px #bc00ff20;
+  --r-xs:3px; --r-sm:5px; --r-md:7px; --r-lg:9px; --r-xl:11px;
+}
+html[data-preset="cyberpunk"] .card-title { text-shadow: 1px 1px 0 #ec26c575; }
+html[data-preset="cyberpunk"] .btn.primary { box-shadow: 3px 3px 0 #f039bd99,0 0 16px var(--accent-soft); }
+html[data-preset="blossom"] {
+  --text:#fff2f4; --text-2:#edc6d6; --text-3:#bf9caf;
+  --glass-rgb:54,22,41; --glass-2-rgb:65,30,53; --shade-rgb:50,11,38;
+  --surface-solid:#341b2e; --surface-soft:#ffadc315; --field-bg:#220c1f66;
+  --border:#ffcdd933; --border-strong:#ffbfd45e; --nav-active-bg:#ff90b529; --hover:#ffd3df1c;
+  --sky:#fbc8dc; --gold:#ffdcaa; --violet:#ebb8fb;
+}
+.theme-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; }
+.theme-choice { display:flex; align-items:center; gap:8px; padding:10px; background:var(--surface-soft); border:1px solid var(--border); border-radius:var(--r-sm); font-size:12px; }
+.theme-choice span { flex:0 0 22px; height:22px; border-radius:50%; border:1px solid var(--border-strong); background:linear-gradient(135deg,var(--sample) 52%,var(--trim) 52%); }
+.theme-choice:hover { background:var(--hover); }
+.theme-choice[aria-pressed=true] { background:var(--accent-soft); border-color:var(--accent); font-weight:650; }
 
 body {
   font-family: var(--font); color: var(--text); font-size: 14px; line-height: 1.5;

@@ -1,0 +1,32 @@
+.srv-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, .9fr) minmax(360px, 1.3fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.srv-grid > *, .srv-stack, .srv-form, .srv-row > div { min-width: 0; }
+.srv-stack, .srv-form { display: grid; gap: var(--gap); }
+.srv-form { gap: 13px; margin: 0; padding: 0; border: none; }
+.srv-form .input, .srv-form .select { width: 100%; min-width: 0; }
+.srv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.srv-network { display: flex; gap: 6px; padding: 4px; background: var(--field-bg); border-radius: var(--r-sm); }
+.srv-network label { flex: 1; justify-content: center; padding: 9px 6px; border: 1px solid transparent; border-radius: var(--r-xs); }
+.srv-network label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text); }
+.srv-terms { display: grid; gap: 10px; border-top: 1px solid var(--border); padding-top: 13px; }
+.srv-terms .check { align-items: flex-start; line-height: 1.5; }
+.srv-terms .check input { margin-top: 1px; }
+.srv-notice { font-size: 12px; color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
+.srv-grid .srv-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 15px 0; border-bottom: 1px solid var(--border); }
+.srv-row:last-child { border-bottom: none; padding-bottom: 0; }
+.srv-row .srv-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--surface-soft); border: 1px solid var(--border); color: var(--text-2); }
+.srv-row.active .srv-mark { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.srv-row h3 { font-size: 14px; overflow-wrap: anywhere; }
+.srv-row .srv-info { flex: 1 1 172px; }
+.srv-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.srv-console { overflow: hidden; }
+.srv-console pre { font: 12px/1.65 var(--mono); color: #c2dfdf; background: #09141eda; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px; margin: 14px 0 0; height: clamp(190px, 31vh, 420px); overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.srv-empty { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 32px 12px; }
+.srv-empty > .ico { width: 44px; height: 44px; color: var(--text-2); }
+.srv-grid [hidden] { display: none; }
+@media (max-width: 1020px) { .srv-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .srv-pair { grid-template-columns: 1fr; } }

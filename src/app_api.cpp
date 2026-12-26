@@ -4,6 +4,7 @@
 #include "core/http.hpp"
 #include "core/java.hpp"
 #include "core/java_manager.hpp"
+#include "core/music_bridge.hpp"
 
 #include <windows.h>
 #include <commdlg.h>
@@ -26,7 +27,7 @@ struct Upload {
 
 namespace {
 
-const char* kAppVersion = "1.2.0";
+const char* kAppVersion = "1.3.0";
 
 std::string JsonString(const Json& obj, const char* key, const std::string& fallback = "") {
     if (!obj.is_object() || !obj.contains(key) || !obj[key].is_string()) return fallback;
@@ -176,6 +177,7 @@ Json App::BackgroundsList() {
     static const std::pair<const char*, const char*> presets[] = {
         {"aurora", "极光 · Aurora"}, {"sakura", "樱吹雪 · Sakura"}, {"ocean", "潮汐 · Ocean"},
         {"dusk", "暮色 · Dusk"}, {"forest", "森语 · Forest"}, {"galaxy", "星海 · Galaxy"}, {"dawn", "晨曦 · Dawn"},
+        {"voxel-dawn", "方块晨光"}, {"voxel-falls", "飞瀑峡谷"}, {"voxel-pines", "松林远山"}, {"voxel-night", "方块星夜"},
     };
     Json list = Json::array();
     for (const auto& [id, name] : presets) {
@@ -615,6 +617,19 @@ Json App::AccountPayload(const Json& account) {
 
 Json App::HandleCall(const std::string& method, const Json& params) {
     if (method == "app.bootstrap") return BuildBootstrap();
+    if (method == "music.bridge") return MusicBridge(params);
+    if (method == "servers.list") return servers_->List();
+    if (method == "servers.start") return servers_->Start(params.value("id", ""));
+    if (method == "servers.stop") return servers_->Stop(params.value("id", ""));
+    if (method == "servers.logs") return servers_->Logs(params.value("id", ""), params.value("after", size_t{0}));
+    if (method == "servers.openFolder") return servers_->OpenFolder(params.value("id", ""));
+    if (method == "servers.create") {
+        if (!params.value("eulaAccepted", false) || !params.value("privacyAccepted", false))
+            throw AppError("CONSENT_REQUIRED", "请先阅读 EULA 和隐私声明并确认");
+        auto id = tasks_->Start("server", "创建原版服务器 · " + params.value("name", ""),
+            [servers = servers_, params](TaskContext& ctx) { ctx.SetResult(servers->Create(params, ctx)); });
+        return Json{{"taskId", id}};
+    }
     if (method == "app.openExternal") {
         std::string target = params.value("target", "");
         auto lower = ToLower(target);

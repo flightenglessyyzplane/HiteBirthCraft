@@ -8,6 +8,8 @@
 #include "core/launcher.hpp"
 #include "core/modpacks.hpp"
 #include "core/mods.hpp"
+#include "core/music_bridge.hpp"
+#include "core/servers.hpp"
 #include "core/resources.hpp"
 #include "core/store.hpp"
 #include "core/tasks.hpp"
@@ -197,6 +199,33 @@ int main() {
     Check(defaults.value("theme", "") == "dark" && defaults.value("downloadMirror", "") == "bmclapi", "Default settings loaded");
     auto updated = store->UpdateSettings(Json{{"theme", "light"}, {"memoryMaxMb", 8192}, {"glassBlur", 999}, {"unknownKey", 1}});
     Check(updated.value("theme", "") == "light" && updated.value("memoryMaxMb", 0) == 8192 && updated.value("glassBlur", 0.0) <= 44.0 && !updated.contains("unknownKey"), "Settings update persists, clamps and filters unknown keys");
+    for (const std::string theme : {"fresh", "cyberpunk", "blossom", "system"}) {
+        store->UpdateSettings(Json{{"theme", theme}, {"backgroundPreset", "voxel-night"}});
+        Store reopened(store->Root());
+        reopened.Load();
+        Check(reopened.Settings()["theme"] == theme && reopened.Settings()["backgroundPreset"] == "voxel-night",
+              "Restore theme and wallpaper: " + theme);
+    }
+    Check(store->UpdateSettings(Json{{"theme", "unknown"}})["theme"] == "dark", "Reject unknown theme");
+    auto protocols = MusicBridge(Json{{"action", "status"}});
+    Check(protocols["lx"].is_boolean() && protocols["ceru"].is_boolean(), "Read local music protocol status");
+    for (auto request : {Json{{"player", "lx"}, {"action", "search"}, {"query", " "}},
+                         Json{{"player", "ceru"}, {"action", "search"}},
+                         Json{{"player", "lx"}, {"action", "install"}}}) {
+        bool denied = false;
+        try { MusicBridge(request); } catch (const AppError& e) { denied = e.code == "INVALID_PARAMS"; }
+        Check(denied, "Reject unsupported music operation without opening a player");
+    }
+    {
+        ServerManager servers(root);
+        TaskContext context;
+        for (int flags = 0; flags < 3; ++flags) {
+            bool denied = false;
+            try { servers.Create(Json{{"eulaAccepted", bool(flags & 1)}, {"privacyAccepted", bool(flags & 2)}}, context); }
+            catch (const AppError& e) { denied = e.code == "CONSENT_REQUIRED"; }
+            Check(denied && servers.List()["servers"].empty(), "Require both confirmations before provisioning");
+        }
+    }
     auto inst = store->CreateInstance("测试实例", "1.21.1", "release", Json{{"type", "fabric"}, {"version", "0.16.0"}}, "🌿", "冒险", true);
     Check(!inst.value("id", "").empty() && fs::exists(store->GameDir(inst.value("id", ""))), "CreateInstance creates isolated game directory");
     std::string instanceId = inst.value("id", "");

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(HiteBirthCraft VERSION 1.2.0 LANGUAGES C CXX RC)
+project(HiteBirthCraft VERSION 1.3.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,6 +32,14 @@ target_compile_definitions(hbc_core PUBLIC
 )
 file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/resources" HBC_RESOURCE_PATH)
 target_compile_definitions(hbc_core PRIVATE HBC_SOURCE_RESOURCE_DIR="${HBC_RESOURCE_PATH}")
+set(HBC_PUBLIC_MS_CLIENT_ID "" CACHE STRING "Publisher's registered Microsoft desktop application ID")
+if(HBC_PUBLIC_MS_CLIENT_ID)
+    string(LENGTH "${HBC_PUBLIC_MS_CLIENT_ID}" ms_id_length)
+    if(NOT ms_id_length EQUAL 36 OR NOT HBC_PUBLIC_MS_CLIENT_ID MATCHES "^[0-9a-fA-F-]+$")
+        message(FATAL_ERROR "HBC_PUBLIC_MS_CLIENT_ID must be a public application GUID")
+    endif()
+    target_compile_definitions(hbc_core PRIVATE HBC_PUBLIC_MS_CLIENT_ID="${HBC_PUBLIC_MS_CLIENT_ID}")
+endif()
 target_compile_options(hbc_core PRIVATE
     -Wall -Wextra
     -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable

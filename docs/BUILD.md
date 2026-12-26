@@ -69,6 +69,12 @@ node scripts\gen-iids.mjs
 无需构建。入口 `web/index.html`，浏览器不能直接完整运行（需要 `window.chrome.webview` 宿主）；宿主通过虚拟主机 `https://app.hbc.local/` 提供文件。  
 `node scripts/make-web-assets.mjs` 可重新生成 7 张原创背景 SVG 与内置 WAV。它不是构建步骤，仅用于资产再生成。
 
+另有 4 张 `voxel-*.svg` 是独立静态资产，随 Web 目录嵌入。
+
+## 微软应用品牌（发行者可选）
+
+在 Entra 注册支持个人微软账户的桌面公共客户端，配置名称、图标及设备码流，确认该应用具备所需 Xbox / Minecraft 服务访问资格。使用浏览器 PKCE 时还需注册对应的 localhost 回调。不要提供客户端密钥。将应用程序（客户端）ID 作为 `HBC_PUBLIC_MS_CLIENT_ID` 环境变量交给构建脚本，或设为同名 GitHub Actions 仓库变量。运行时 `HBC_MS_CLIENT_ID` 和用户设置均优先于发行版默认值。旧账户仍使用原客户端刷新，切换后需重新登录。
+
 ## 发布包
 
 `dist/HiteBirthCraft/` 结构：
@@ -80,7 +86,7 @@ dist/
 │  ├─ README.md, CHANGELOG.md, LICENSE
 │  ├─ docs/                  ← 文档与截图
 │  └─ licenses/WebView2-LICENSE.txt
-└─ HiteBirthCraft-1.2.0-win64.zip
+└─ HiteBirthCraft-1.3.0-win64.zip
 ```
 
 GitHub Releases 的主资产是单独下载即可运行的 `HiteBirthCraft.exe`（可附带该 zip 作为带文档的离线包）。测试数据、构建对象、工具链缓存、开发脚本不进入发布包；`dist/` 也不提交到 Git。

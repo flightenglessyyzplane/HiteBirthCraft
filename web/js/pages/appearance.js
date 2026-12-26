@@ -4,8 +4,13 @@ import { api } from '../api.js';
 import { state } from '../store.js';
 import { t, LANGS } from '../i18n.js';
 import * as U from '../ui.js';
+import { musicBridgeHtml, musicBridgeActions, musicBridgeInputs, musicBridgeChanges } from '../music-bridge.js';
 
-const PRESETS = ['aurora', 'sakura', 'ocean', 'dusk', 'forest', 'galaxy', 'dawn'];
+const PRESETS = ['voxel-dawn', 'voxel-falls', 'voxel-pines', 'voxel-night', 'aurora', 'sakura', 'ocean', 'dusk', 'forest', 'galaxy', 'dawn'];
+const THEMES = {
+  dark: ['#142136', '#a1b1d1'], light: ['#f5f7fd', '#83a4cd'], system: ['#1c293c', '#edf5ff'],
+  fresh: ['#dafff1', '#4cb794'], cyberpunk: ['#14032e', '#ff38c5'], blossom: ['#47283d', '#ffb0ba'],
+};
 const ACCENTS = ['#62e3c5', '#7ec8f5', '#f3c98b', '#f39bb2', '#a9a2f5', '#62dba0', '#f58f6b', '#e7e9f2'];
 
 function galleryEntries() {
@@ -51,7 +56,8 @@ const PAGE = {
     const lang = state.lang;
     const entries = galleryEntries();
     const bgUrl = ctx.backgroundUrlFor(s);
-    const themeItems = [{ value: 'dark', label: t('appear.theme.dark'), icon: 'moon' }, { value: 'light', label: t('appear.theme.light'), icon: 'sun' }, { value: 'system', label: t('appear.theme.system'), icon: 'monitor' }];
+    const themeItems = Object.entries(THEMES).map(([value, [base, trim]]) =>
+      `<button type="button" class="theme-choice" data-action="appearance.theme" data-value="${value}" aria-pressed="${s.theme === value}"><span style="--sample:${base};--trim:${trim}"></span>${U.esc(t('appear.theme.' + value))}</button>`).join('');
     const layoutItems = [{ value: 'sidebar', label: t('appear.layout.sidebar'), icon: 'sidebar' }, { value: 'rail', label: t('appear.layout.rail'), icon: 'rail' }, { value: 'top', label: t('appear.layout.top'), icon: 'top' }];
     const densityItems = [{ value: 'comfortable', label: t('appear.density.comfortable') }, { value: 'compact', label: t('appear.density.compact') }];
     const tracks = state.boot.musicTracks || [];
@@ -95,7 +101,7 @@ const PAGE = {
           <div class="card pad">
             <div class="card-title">${U.icon('palette')}${U.esc(t('appear.themeTitle'))}</div>
             <div class="card-desc">${U.esc(t('appear.themeDesc'))}</div>
-            <div class="option-block"><span class="label">${U.esc(t('appear.themeMode'))}</span>${U.segmented(themeItems, s.theme, 'appearance.theme', { small: false })}</div>
+            <div class="option-block"><span class="label">${U.esc(t('appear.themeMode'))}</span><div class="theme-grid">${themeItems}</div></div>
             <div class="option-block"><span class="label">${U.esc(t('appear.accent'))}</span>
               <div class="color-row">${swatches}<label class="swatch-custom">${U.icon('palette')}<input type="color" value="${U.esc(/^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : '#62e3c5')}" data-focus="appearance-accent-custom" data-input="appearance.accentCustom" aria-label="${U.esc(t('appear.accentCustom'))}">${U.esc(t('appear.accentCustom'))}</label></div>
               <div class="hint">${U.esc(t('appear.accentHint'))}</div>
@@ -131,10 +137,12 @@ const PAGE = {
           </div>
         </div>
       </div>
+      ${musicBridgeHtml()}
       <div class="hint mt-16 center">${U.esc(t('appear.footerNote'))}</div>`;
   },
 
   actions: {
+    ...musicBridgeActions,
     'appearance.bg': async (ctx, el) => {
       const kind = el.dataset.kind === 'custom' ? 'custom' : 'preset'; const id = el.dataset.id || '';
       const patch = kind === 'custom' ? { backgroundType: 'custom', backgroundFile: id } : { backgroundType: 'preset', backgroundPreset: id };
@@ -148,7 +156,7 @@ const PAGE = {
         ctx.toast('success', t('toast.backgroundChosen'));
       } catch (err) { ctx.toast('error', err?.message || String(err)); }
     },
-    'appearance.theme': async (ctx, el) => { const v = el.dataset.value; if (!['dark', 'light', 'system'].includes(v) || state.settings.theme === v) return; await ctx.persistSettings({ theme: v }, { rerender: true }); },
+    'appearance.theme': async (ctx, el) => { const v = el.dataset.value; if (!Object.hasOwn(THEMES, v) || state.settings.theme === v) return; await ctx.persistSettings({ theme: v }, { rerender: true }); },
     'appearance.accent': async (ctx, el) => { const c = el.dataset.color || ''; await ctx.persistSettings({ accent: c }, { rerender: true }); },
     'appearance.layout': async (ctx, el) => { const v = el.dataset.value; if (!['sidebar', 'rail', 'top'].includes(v) || state.settings.layout === v) return; await ctx.persistSettings({ layout: v }, { rerender: true }); },
     'appearance.density': async (ctx, el) => { const v = el.dataset.value; if (!['comfortable', 'compact'].includes(v)) return; if (state.settings.density === v) return; await ctx.persistSettings({ density: v }, { rerender: true }); },
@@ -175,6 +183,7 @@ const PAGE = {
   },
 
   inputs: {
+    ...musicBridgeInputs,
     'appearance.slider': (ctx, el) => {
       const key = el.dataset.key; if (!key) return;
       const val = Number(el.value); if (!Number.isFinite(val)) return;
@@ -194,6 +203,7 @@ const PAGE = {
   },
 
   changes: {
+    ...musicBridgeChanges,
     'appearance.animations': async (ctx, el) => { await ctx.persistSettings({ animations: !!el.checked }, { rerender: true }); },
     'appearance.language': async (ctx, el) => { const v = el.value; if (!(LANGS || []).some((l) => (l.code || l) === v)) return; await ctx.persistSettings({ language: v }, { rerender: true }); ctx.toast('success', t('toast.languageChanged')); },
     'appearance.musicEnabled': async (ctx, el) => { await ctx.persistSettings({ musicEnabled: !!el.checked }, { rerender: true }); },

@@ -1,5 +1,8 @@
 // English (en-US) — complete table.
 export default {
+  'nav.servers': 'Servers', 'appear.theme.fresh': 'Mint', 'appear.theme.cyberpunk': 'Cyberpunk', 'appear.theme.blossom': 'Blossom',
+  'bg.voxel-dawn': 'Block sunrise', 'bg.voxel-falls': 'Canyon falls', 'bg.voxel-pines': 'Pine peaks', 'bg.voxel-night': 'Starlit blocks',
+  'acct.ms.registration': 'Microsoft shows the registered app name and icon. The fallback client appears as PCL CE. For custom clients, check the registered name before granting access.',
   // ------------------------------------------------------------ navigation
   'nav.home': 'Home', 'nav.instances': 'Instances', 'nav.versions': 'Versions', 'nav.resources': 'Resources',
   'nav.mods': 'Mods & Modpacks', 'nav.accounts': 'Accounts', 'nav.friends': 'Friends & LAN', 'nav.diagnostics': 'Diagnostics',

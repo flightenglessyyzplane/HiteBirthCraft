@@ -10,7 +10,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $build = Join-Path $root "build"
 $distRoot = Join-Path $root "dist"
 $dist = Join-Path $distRoot "HiteBirthCraft"
-$version = "1.2.0"
+$version = "1.3.0"
 $zipPath = Join-Path $distRoot "HiteBirthCraft-$version-win64.zip"
 
 if (-not $MsysRoot) {
@@ -55,6 +55,10 @@ Write-Host "MSYS2: $MsysRoot"
 Write-Host "== Embedding single-file assets ==" -ForegroundColor Cyan
 $node = Get-Command node -ErrorAction SilentlyContinue
 if ($node) {
+    if (-not $SkipTests) {
+        & $node.Source (Join-Path $root "tests\web-smoke.mjs")
+        if ($LASTEXITCODE -ne 0) { throw "Web smoke tests failed ($LASTEXITCODE)" }
+    }
     & $node.Source (Join-Path $root "scripts\embed-assets.mjs")
     if ($LASTEXITCODE -ne 0) { throw "Asset embedding failed ($LASTEXITCODE)" }
 } elseif (-not (Test-Path (Join-Path $root "resources\embedded\embedded_assets.rc"))) {
@@ -63,7 +67,7 @@ if ($node) {
     Write-Warning "Node.js not found; using the checked-in embedded asset manifest."
 }
 
-& $cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$gcc" "-DCMAKE_CXX_COMPILER=$gxx"
+& $cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$gcc" "-DCMAKE_CXX_COMPILER=$gxx" "-DHBC_PUBLIC_MS_CLIENT_ID=$env:HBC_PUBLIC_MS_CLIENT_ID"
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed ($LASTEXITCODE)" }
 & $cmake --build $build --target HiteBirthCraft hbc_selftest -j 4
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
@@ -87,6 +91,9 @@ Copy-Item -LiteralPath (Join-Path $root "docs") -Destination (Join-Path $dist "d
 foreach ($file in @("README.md", "CHANGELOG.md", "LICENSE", "NOTICE.md")) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $dist $file) -Force
 }
+$gallery = Join-Path $dist "web\assets\backgrounds"
+New-Item -ItemType Directory -Force -Path $gallery | Out-Null
+Copy-Item -Path (Join-Path $root "web\assets\backgrounds\voxel-*.svg") -Destination $gallery
 New-Item -ItemType Directory -Force -Path (Join-Path $dist "licenses") | Out-Null
 Copy-Item -LiteralPath (Join-Path $root "third_party\webview2\LICENSE.txt") -Destination (Join-Path $dist "licenses\WebView2-LICENSE.txt") -Force
 

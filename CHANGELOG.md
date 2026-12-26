@@ -2,6 +2,14 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。完整发布记录见 [GitHub Releases](https://github.com/flightenglessyyzplane/HiteBirthCraft/releases)。
 
+## [1.3.0] - 2026-12-26
+
+- 新增 Java 原版正式版服务端创建、任务下载、启停、日志和目录入口。默认仅本机，局域网需手动选择。
+- 新增小清新、赛博朋克、暮樱主题及四张原创方块风景壁纸。
+- 新增澜音与洛雪外部播放器控制，沿用播放器自身的音源。
+- 微软本地登录和回调使用 HBC 图标，支持发行者构建时指定自有 Entra 应用公开 ID。默认兼容客户端的微软页面品牌不变。
+- 修正 GitHub Actions 发布产物路径。
+
 ## [1.2.0] - 2026-12-19
 
 ### 新增
@@ -117,6 +125,7 @@
 - 实测 Minecraft 1.21.1 + Fabric 0.20.1 安装与启动、Sodium 0.8.15 安装与再次启动、`.mrpack` 导出 / 上传 / 导入、10 页真实 UI 巡检、内置 BGM、Windows SMTC 与关闭到托盘。
 - 52 项核心自测；MIT 许可。
 
+[1.3.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/flightenglessyyzplane/HiteBirthCraft/compare/v1.1.1...v1.1.2

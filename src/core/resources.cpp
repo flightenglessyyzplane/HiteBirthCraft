@@ -15,8 +15,8 @@ namespace hbc {
 
 namespace {
 
-const char* kModrinthUserAgent = "HiteBirthCraft/1.2.0 (Windows launcher; Modrinth API)";
-const char* kCrfUserAgent = "HiteBirthCraft/1.2.0 (Windows launcher; CurseForge API)";
+const char* kModrinthUserAgent = "HiteBirthCraft/1.3.0 (Windows launcher; Modrinth API)";
+const char* kCrfUserAgent = "HiteBirthCraft/1.3.0 (Windows launcher; CurseForge API)";
 
 std::string ClassNameForLoader(int id) {
     switch (id) {

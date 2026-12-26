@@ -1,6 +1,9 @@
 // 繁體中文 (zh-TW) — navigation, page titles and primary UI are localised.
 // Untranslated keys fall back to English (en-US) automatically.
 export default {
+  'nav.servers': '一鍵開服', 'appear.theme.fresh': '小清新', 'appear.theme.cyberpunk': '賽博龐克', 'appear.theme.blossom': '暮櫻',
+  'bg.voxel-dawn': '方塊晨光', 'bg.voxel-falls': '飛瀑峽谷', 'bg.voxel-pines': '松林遠山', 'bg.voxel-night': '方塊星夜',
+  'acct.ms.registration': '微軟授權頁顯示註冊應用程式的名稱與圖示。預設相容用戶端會顯示 PCL CE；若使用自有應用程式，請核對註冊名稱後再授權。',
   'nav.home': '首頁', 'nav.instances': '實例', 'nav.versions': '版本庫', 'nav.resources': '資源', 'nav.mods': '模組與整合包',
   'nav.accounts': '帳戶', 'nav.friends': '好友連線', 'nav.diagnostics': '診斷維護', 'nav.appearance': '個人化', 'nav.settings': '設定',
   'nav.primary': '主要導覽', 'nav.group.play': '遊戲', 'nav.group.social': '社交', 'nav.group.system': '系統',

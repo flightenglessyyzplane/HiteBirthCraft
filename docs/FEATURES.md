@@ -4,6 +4,8 @@
 
 | 需求 | 主要实现位置 | 状态 / 证据 |
 |---|---|---|
+| 原版开服 | `servers.cpp`、`web/js/pages/servers.js` | **已实现**：本机 / LAN、正式版、任务下载、日志、启停；不含隧道或第三方核心 |
+| 个性化扩展 | `appearance.js`、`base.css`、`music_bridge.cpp` | **已实现**：3 款新增主题、4 张方块风景、澜音/洛雪外部协议联动；非内置音源运行时 |
 | C++ 开发、Windows 版、WebView UI | `src/main.cpp`、`src/app*.cpp`、`web/`、`src/platform/smtc.cpp` | **实测**：MinGW GCC 16.2 Release 构建；WebView2 159；10 页面真实 UI 冒烟无异常 |
 | 精美背景、磨砂玻璃、流畅动画、统一视觉 | `web/assets/backgrounds/*.svg`、`web/css/*.css`、`web/js/ui.js` | **实测**：真实截图；7 张原创 SVG + 玻璃变量 + 动效/减少动画；无横向溢出 |
 | 1.x 至最新正式版 / 快照一键安装 | `Versions::GetManifest`、`InstallInstanceTask`、`DownloadVersionFiles` | **实测**：清单种子 / 在线刷新 936 个版本（抓取时最新 26.4.1）；1.21.1 实际安装 3,962 文件并启动 |

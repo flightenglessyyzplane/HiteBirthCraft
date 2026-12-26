@@ -264,6 +264,7 @@ App::App(HINSTANCE instance, const fs::path& dataDir, bool debugMode)
     : hInst_(instance), dataDir_(dataDir), debugMode_(debugMode) {
     store_ = std::make_shared<Store>(dataDir_);
     store_->Load();
+    servers_ = std::make_shared<ServerManager>(store_->Root());
     auto emit = [this](const std::string& event, const Json& data) { EmitToWeb(event, data); };
     tasks_ = std::make_shared<TaskManager>(emit, 3);
     versions_ = std::make_shared<Versions>(*store_, emit);

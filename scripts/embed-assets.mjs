@@ -34,7 +34,7 @@ entries.push({
 });
 
 const hash = crypto.createHash('sha256');
-hash.update('HiteBirthCraft runtime 1.2.0\0');
+hash.update('HiteBirthCraft runtime 1.3.0\0');
 for (const e of entries) {
   const data = fs.readFileSync(e.abs);
   e.size = data.length;
@@ -52,6 +52,7 @@ const rc = [
   '#include <windows.h>',
   '101 ICON "resources/app.ico"',
   '100 RCDATA "resources/embedded/embedded_manifest.json"',
+  '102 RCDATA "web/assets/icon.svg"', // stable ID for the standalone OAuth callback page
 ];
 for (const e of entries) {
   const rel = path.relative(root, e.abs).split(path.sep).join('/');

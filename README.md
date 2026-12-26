@@ -21,6 +21,17 @@
 
 </div>
 
+## v1.3.0 · 一键开服与个性化
+
+| ![方块晨光](web/assets/backgrounds/voxel-dawn.svg) | ![飞瀑峡谷](web/assets/backgrounds/voxel-falls.svg) | ![松林远山](web/assets/backgrounds/voxel-pines.svg) | ![方块星夜](web/assets/backgrounds/voxel-night.svg) |
+|:---:|:---:|:---:|:---:|
+| 方块晨光 | 飞瀑峡谷 | 松林远山 | 方块星夜 |
+
+1. **一键开服**：选择 Java 版原版正式版、端口和内存，阅读 [EULA](https://www.minecraft.net/eula) 和 [隐私声明](https://privacy.microsoft.com/privacystatement) 并分别确认。启动器从 Mojang 下载并校验服务端，创建后自动启动。等日志出现 `Done` 后使用 `127.0.0.1:端口` 加入。关闭前请先停止服务器并等待保存完成。
+2. **与好友联机**：默认只绑定本机。选择局域网会监听所有网卡，请使用可信网络并检查防火墙；好友使用主机局域网 IP 和端口连接。保持正版验证，不自动映射端口、不提供公网穿透。每个世界保存在数据目录的 `servers/<id>/` 下。
+3. **个性化**：深色、浅色、跟随系统、小清新、赛博朋克、暮樱可与 11 张背景自由组合。外部播放器卡片通过 [洛雪](https://lxmusic.toside.cn/desktop/scheme-url) 和 [澜音](https://github.com/timeshiftsauce/CeruMusic/blob/main/docs/guide/used/scheme-url.md) 的系统协议控制切歌和播放。洛雪可直接搜索，澜音需粘贴关键词。使用已安装播放器中的音源，启动器不导入音源脚本、不转播音频。
+4. **微软授权**：本地对话框和回调页使用 HBC 名称和图标。微软页面采用 [Entra 应用注册品牌](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps)，默认兼容客户端仍显示 PCL CE。发行者可按[构建说明](docs/BUILD.md)指定自有公开应用 ID。
+
 > **v1.2.0 主页新功能**：主页新增「独立的 .minecraft 文件夹」「Java 运行环境」「内存优化」三张工具卡。可在任意文件夹新建 `.minecraft` 并创建独立实例（存档独立），为当前实例选择 / 下载 Java 8·11·17·21·25（Eclipse Temurin，JRE 镜像 + SHA-256 校验），并开启自动内存、调优 G1GC 与 Xms = Xmx 锁定。
 >
 > **v1.1.3 任务中心修复**：任务运行中只原地更新进度条、速度、ETA、详情文本，不再在每个 `task.updated` 事件上重绘整个任务抽屉 / 列表；抽屉、背景遮罩、任务条目与进度动画保持同一 DOM 节点，列表行高固定，消除「抽搐」、闪烁与滚动 / 动画重置。
@@ -95,7 +106,7 @@ v1.1.0 起（v1.1.1 修正微软默认流程，v1.1.2 修复登录完成阶段�
 
 - 全局 / 实例级最小与最大堆内存、Java 路径、`java` / `javaw`、JVM / 游戏参数、自定义替换标记；自动匹配 Java 主版本。
 - 完整版本继承链、参数规则、classpath、Natives、模块参数、认证占位符与 Forge 变量；长 classpath 自动使用 `@argfile`；实时捕获游戏日志并独立进程运行。
-- 7 张原创本地 SVG 背景 + 自定义背景；模糊 / 暗化 / 玻璃不透明度 / 密度 / 主题 / 强调色 / 三种布局；内置 48 秒原创 BGM 与本地音乐队列。
+- 11 张原创本地 SVG 背景 + 自定义背景；模糊 / 暗化 / 玻璃不透明度 / 密度 / 主题 / 强调色 / 三种布局；内置 48 秒原创 BGM 与本地音乐队列。
 - **Windows SMTC** 媒体控制与按钮事件（已实测控制器创建成功）；关闭到系统托盘，左键恢复、右键退出。
 - 四种界面语言：完整 `zh-CN` / `en-US`，核心界面 `zh-TW` / `ja-JP`；v1.1.0 的零配置说明、登录向导和错误提示均已同步本地化。
 - 实例体检、崩溃日志中文规则分析、证据与解决建议、去重历史、一键修复、日志查看与 Markdown 诊断报告（含 Jar-in-Jar 清单）。
@@ -134,7 +145,7 @@ pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -MsysRoot "C:\msys64" -Zip
 ```
 
-脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译静态链接的 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置**只有一个 EXE** 的发布目录（附 README / CHANGELOG / LICENSE / docs）→ 生成 `dist/HiteBirthCraft-1.2.0-win64.zip`。
+脚本流程：`scripts/embed-assets.mjs` 生成资源清单 → CMake / Ninja 编译 `HiteBirthCraft.exe` 与 `hbc_selftest.exe` → 运行自测 → 在 `dist/HiteBirthCraft/` 放置单文件 EXE 和文档 → 生成 `dist/HiteBirthCraft-1.3.0-win64.zip`。
 
 手动构建：
 
